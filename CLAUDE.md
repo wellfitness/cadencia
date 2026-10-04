@@ -175,7 +175,7 @@ Detalles (endpoints concretos, CSP para previews del iframe embed, modelo BYOC c
 
 ## Diseño UI (resumen)
 
-- **Estética**: light mode, design-system de Movimiento Funcional (`.claude/skills/design-system/SKILL.md`). WCAG 2.1 AA, zonas táctiles ≥44 px.
+- **Estética**: light mode, design-system de Movimiento Funcional (`~/.claude/skills/frontend-design/SKILL.md`). WCAG 2.1 AA, zonas táctiles ≥44 px.
 - **Paleta UI**: `turquesa-600 #00bec8` (CTAs/focus), `rosa-600 #e11d48` (críticos, máx 1-2 por pantalla), `tulipTree-500 #eab308` (info), neutrales `gris-{50..900}` (texto principal `gris-800` sobre fondo blanco).
 - **Paleta de zonas Z1-Z6**: **solo para visualización de datos** (gauges, charts Recharts con bandas, `ZoneBadge`, `ZoneTimelineChart`). No se usa para UI general. Colores concretos en `docs/PROJECT_DETAILS.md`.
 - **Tipografía**: `Righteous` (display, solo H1/H2 y logos) + `ABeeZee` (sans, cuerpo y formularios). Base 16 px móvil / 18 px desktop, escala 1.25.
@@ -200,13 +200,14 @@ Detalles (endpoints concretos, CSP para previews del iframe embed, modelo BYOC c
 
 ---
 
-## Subagentes (definidos en `.claude/agentes.md`)
+## Subagentes Unificados (Globales)
 
-| Tarea                                                    | Subagente                       |
-| -------------------------------------------------------- | ------------------------------- |
-| Feature nueva desde cero (con type-check + lint + tests) | `web-quality-enforcer`          |
-| Limpiar errores TypeScript / ESLint existentes           | `typescript-eslint-fixer`       |
-| UI/componentes / verificación visual                     | `ui-ux-designer`                |
-| Revisar contra los estándares de este archivo            | `project-aware-code-reviewer`   |
+| Subagente | Cuándo usar |
+|---|---|
+| **`explorador`** | Para explorar más de 3 archivos o rastrear la arquitectura de audio/BPM sin saturar el contexto principal. |
+| **`revisor`** | **Obligatorio** antes de dar por terminado cualquier cambio de código. Audita el diff frente al plan, verifica la tipografía (`Righteous` / `ABeeZee`), los cálculos en `src/core/` y ejecuta `pnpm typecheck`, `pnpm lint` y `pnpm test`. |
+| **`seguridad`** | Para auditar flujos sensibles (OAuth PKCE de Spotify, tokens en `sessionStorage` / Google GIS `drive.appdata` en `localStorage`). |
 
-`supabase-database-specialist` no aplica (no hay BD).
+> **Reglas de invocación:**
+> - Invocar los agentes **de UNO en UNO y en secuencia** (nunca en cascada masiva ni en paralelo).
+> - Los subagentes informan y auditan; no editan código por su cuenta.
