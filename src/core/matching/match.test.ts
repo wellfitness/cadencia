@@ -3,7 +3,7 @@ import { matchTracksToSegments, summarizeRepetitions } from './match';
 import { defaultCadenceProfile } from '../segmentation/sessionPlan';
 import type { ClassifiedSegment } from '../segmentation/types';
 import type { Track } from '../tracks/types';
-import { EMPTY_PREFERENCES, type MatchPreferences } from './types';
+import { EMPTY_PREFERENCES, stripMusicPreferencesSeed, type MatchPreferences } from './types';
 
 let trackId = 0;
 function track(overrides: Partial<Track> = {}): Track {
@@ -454,6 +454,110 @@ describe('matchTracksToSegments', () => {
       expect(uris(a)).not.toEqual(uris(b));
     });
 
+    it('previousUsageCount evita repetir canciones de la generacion anterior cuando hay alternativas estrictas', () => {
+      const tracks = manyZ3Tracks(30);
+      const segments = Array.from({ length: 8 }, () => segment(3));
+      const firstGen = matchTracksToSegments(segments, tracks, {
+        ...EMPTY_PREFERENCES,
+        seed: 101,
+      });
+      const firstUris = new Set(uris(firstGen));
+      expect(firstUris.size).toBe(8);
+
+      const previousUsageCount = new Map<string, number>();
+      for (const u of firstUris) previousUsageCount.set(u, 1);
+
+      const secondGen = matchTracksToSegments(
+        segments,
+        tracks,
+        { ...EMPTY_PREFERENCES, seed: 202 },
+        { previousUsageCount },
+      );
+      const secondUris = uris(secondGen);
+      expect(new Set(secondUris).size).toBe(8);
+      // Con 30 tracks estrictos disponibles y 8 usados antes, ninguno de los 8
+      // de la primera tirada debe repetirse en la segunda tirada.
+      const overlap = secondUris.filter((u) => firstUris.has(u));
+      expect(overlap).toEqual([]);
+    });
+
+    it('previousUsageCount en catalogo pequeño prioriza las no usadas antes de reciclar sin degradar calidad', () => {
+      const tracks = manyZ3Tracks(6);
+      const segments = Array.from({ length: 4 }, () => segment(3));
+      const firstGen = matchTracksToSegments(segments, tracks, {
+        ...EMPTY_PREFERENCES,
+        seed: 10,
+      });
+      const firstUris = new Set(uris(firstGen));
+      const unusedInFirst = tracks.map((t) => t.uri).filter((u) => !firstUris.has(u));
+      expect(unusedInFirst).toHaveLength(2);
+
+      const previousUsageCount = new Map<string, number>();
+      for (const u of firstUris) previousUsageCount.set(u, 1);
+
+      const secondGen = matchTracksToSegments(
+        segments,
+        tracks,
+        { ...EMPTY_PREFERENCES, seed: 20 },
+        { previousUsageCount },
+      );
+      const secondUris = new Set(uris(secondGen));
+      // Las 2 canciones que quedaron fuera en la primera tirada entran primero,
+      // y todas mantienen calidad strict sin repeticiones dentro de la lista.
+      expect(secondUris.size).toBe(4);
+      for (const u of unusedInFirst) {
+        expect(secondUris.has(u)).toBe(true);
+      }
+      expect(secondGen.every((m) => m.matchQuality === 'strict')).toBe(true);
+    });
+
+    it('muestreo amplio explora mas alla del antiguo top-5 con distintas semillas', () => {
+      const tracks = manyZ3Tracks(30);
+      const segments = [segment(3)];
+      const chosenAcrossSeeds = new Set<string>();
+      for (let s = 1; s <= 40; s++) {
+        const res = matchTracksToSegments(segments, tracks, {
+          ...EMPTY_PREFERENCES,
+          seed: s * 997,
+        });
+        if (res[0]?.track) chosenAcrossSeeds.add(res[0].track.uri);
+      }
+      // Con RANDOM_TOP_K >= 20 y pesos suavizados, en 40 tiradas de 1 slot
+      // deben aparecer mas de 5 canciones distintas (antes era imposible > 5).
+      expect(chosenAcrossSeeds.size).toBeGreaterThan(5);
+    });
+
+    it('regla 3 repeated con seed mantiene reparto least-used y rota desempates', () => {
+      const tracks = [
+        track({ tempoBpm: 80, energy: 0.7, valence: 0.55, durationMs: 60_000 }),
+        track({ tempoBpm: 85, energy: 0.7, valence: 0.55, durationMs: 60_000 }),
+        track({ tempoBpm: 88, energy: 0.7, valence: 0.55, durationMs: 60_000 }),
+      ];
+      const segments = Array.from({ length: 5 }, () => segment(3));
+      const matched = matchTracksToSegments(segments, tracks, {
+        ...EMPTY_PREFERENCES,
+        seed: 777,
+      });
+      const counts = new Map<string, number>();
+      for (const m of matched) {
+        if (m.track) counts.set(m.track.uri, (counts.get(m.track.uri) ?? 0) + 1);
+      }
+      expect([...counts.values()].sort((a, b) => b - a)).toEqual([2, 2, 1]);
+    });
+
+    it('stripMusicPreferencesSeed elimina la semilla conservando generos y allEnergetic', () => {
+      const prefs: MatchPreferences = {
+        preferredGenres: ['rock', 'pop'],
+        allEnergetic: true,
+        seed: 987654,
+      };
+      const stripped = stripMusicPreferencesSeed(prefs);
+      expect(stripped).toEqual({
+        preferredGenres: ['rock', 'pop'],
+        allEnergetic: true,
+      });
+      expect('seed' in stripped).toBe(false);
+    });
   });
 
   // === REGRESION C1: el sport del segmento debe llegar al matcher ===

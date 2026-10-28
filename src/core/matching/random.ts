@@ -17,6 +17,14 @@
 
 export type Prng = () => number;
 
+/**
+ * Genera una semilla aleatoria entera positiva de 32 bits para sembrar el
+ * motor de matching y obtener variedad entre sesiones o regeneraciones.
+ */
+export function makeRandomSeed(): number {
+  return Math.floor(Math.random() * 0xffffffff) >>> 0;
+}
+
 export function mulberry32(seed: number): Prng {
   let state = seed >>> 0;
   return () => {
@@ -44,8 +52,11 @@ export function hashSeed(seed: number, slotIndex: number): number {
 
 /**
  * Sampling ponderado por score entre los top-K candidatos (ya ordenados
- * desc). Los pesos se normalizan a `score - minScore + epsilon` para que
- * incluso en empates a score=0 cada candidato tenga probabilidad no nula.
+ * desc). Los pesos se normalizan a `(score - minScore) + weightFloor` con un
+ * suelo suave (0.12) para que todos los candidatos de la ventana tengan una
+ * probabilidad real de salir elegidos sin perder la preferencia por los de
+ * mayor puntuacion, e incluso en empates a score=0 cada candidato tenga
+ * probabilidad no nula.
  */
 export function pickWeightedFromTopK<T extends { score: number }>(
   candidates: readonly T[],
@@ -55,8 +66,8 @@ export function pickWeightedFromTopK<T extends { score: number }>(
   if (candidates.length === 0) return null;
   const top = candidates.slice(0, Math.min(k, candidates.length));
   const minScore = Math.min(...top.map((c) => c.score));
-  const epsilon = 0.01;
-  const weights = top.map((c) => c.score - minScore + epsilon);
+  const weightFloor = 0.12;
+  const weights = top.map((c) => Math.max(0, c.score - minScore) + weightFloor);
   const total = weights.reduce((a, b) => a + b, 0);
   let r = prng() * total;
   for (let i = 0; i < top.length; i++) {

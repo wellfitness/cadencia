@@ -64,6 +64,13 @@ export interface WizardState {
   /** Nombre custom de la playlist tecleado por el usuario en ResultStep. */
   playlistName?: string;
   /**
+   * Firma de contenido de la ultima lista generada. Permite distinguir al
+   * remontar WizardApp tras editar /preferencias o /catalogo si los inputs del
+   * matching cambiaron mientras estaba desmontado (regenerar) o si siguen
+   * identicos tras un redirect OAuth (preservar).
+   */
+  matchSignature?: string;
+  /**
    * Contexto de ruta planificada (cuando el usuario llega al wizard
    * desde una entrada outdoor del calendario). Persiste en sessionStorage
    * para sobrevivir refresh del paso `RouteStep` antes de que el usuario
@@ -142,6 +149,7 @@ function isWizardState(value: unknown): value is WizardState {
       v['musicSourceMode'] === 'predefined') &&
     (v['replacedIndices'] === undefined || Array.isArray(v['replacedIndices'])) &&
     (v['playlistName'] === undefined || typeof v['playlistName'] === 'string') &&
+    (v['matchSignature'] === undefined || typeof v['matchSignature'] === 'string') &&
     (v['plannedRouteContext'] === undefined ||
       (typeof v['plannedRouteContext'] === 'object' && v['plannedRouteContext'] !== null))
   );

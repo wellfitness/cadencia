@@ -44,6 +44,18 @@ export function hasMusicPreferenceData(prefs: MatchPreferences): boolean {
 }
 
 /**
+ * Devuelve una copia de las preferencias musicales sin la semilla efimera
+ * (`seed`), lista para persistir en `localStorage` (`cadenciaStore`) o enviar
+ * a Google Drive sin congelar la semilla aleatoria entre sesiones.
+ */
+export function stripMusicPreferencesSeed(prefs: MatchPreferences): MatchPreferences {
+  return {
+    preferredGenres: [...prefs.preferredGenres],
+    allEnergetic: prefs.allEnergetic,
+  };
+}
+
+/**
  * Criterios musicales para una combinacion (zona, cadenceProfile, sport).
  *
  * **Filtro EXCLUYENTE: cadencia.** Un track encaja si su tempoBpm cae en

@@ -65,6 +65,20 @@ describe('decideMatchListAction', () => {
       ).toBe('generate');
     });
 
+    it('al remontar WizardApp tras editar /preferencias o /catalogo con matchSignature previo distinto: regenera', () => {
+      // Cuando matchSignature se restaura de sessionStorage, isInitialRun es
+      // false (lastMatchSignatureRef.current !== undefined) y signatureChanged
+      // es true si cambiaron los generos o el catalogo mientras estaba desmontado.
+      expect(
+        decideMatchListAction({
+          isInitialRun: false,
+          signatureChanged: true,
+          hasMatchedList: true,
+          hasRoute: true,
+        }),
+      ).toBe('generate');
+    });
+
     it('firma distinta sin ruta: limpia la lista (se elimino la ruta)', () => {
       expect(
         decideMatchListAction({

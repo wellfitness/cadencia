@@ -18,7 +18,9 @@ import {
   EMPTY_PREFERENCES,
   computeMatchSignature,
   hasMusicPreferenceData,
+  makeRandomSeed,
   matchTracksToSegments,
+  stripMusicPreferencesSeed,
   type CrossZoneMode,
   type MatchPreferences,
   type MatchedSegment,
@@ -157,11 +159,37 @@ function LazyFallback(): JSX.Element {
 }
 
 /**
- * Genera una semilla aleatoria entera positiva (32 bits). Usada para
- * sembrar el motor de matching y conseguir variedad entre sesiones.
+ * Historial en memoria de apariciones por URI durante la sesion actual.
+ * Vive a nivel de modulo para sobrevivir a los desmontajes de `WizardApp`
+ * cuando la usuaria navega a `/preferencias`, `/catalogo`, `/calendario` o
+ * `/ayuda` y vuelve al asistente.
  */
-function makeRandomSeed(): number {
-  return Math.floor(Math.random() * 0xffffffff) >>> 0;
+let sessionTrackUses: Map<string, number> | null = null;
+let lastRecordedMatchedList: readonly MatchedSegment[] | null = null;
+
+function getSessionTrackUses(): Map<string, number> {
+  if (sessionTrackUses === null) {
+    const initialUses = new Map<string, number>();
+    for (const entry of loadCadenciaData().playlistHistory) {
+      if (entry.deletedAt !== undefined) continue;
+      for (const t of entry.tracks) {
+        initialUses.set(t.uri, (initialUses.get(t.uri) ?? 0) + 1);
+      }
+    }
+    sessionTrackUses = initialUses;
+  }
+  return sessionTrackUses;
+}
+
+function recordSessionMatchedListUses(list: readonly MatchedSegment[] | null): void {
+  if (list === null || list === lastRecordedMatchedList) return;
+  lastRecordedMatchedList = list;
+  const usesMap = getSessionTrackUses();
+  for (const item of list) {
+    if (item.track !== null) {
+      usesMap.set(item.track.uri, (usesMap.get(item.track.uri) ?? 0) + 1);
+    }
+  }
 }
 
 function WizardApp(): JSX.Element {
@@ -309,32 +337,32 @@ function WizardApp(): JSX.Element {
     persisted?.matchedList ?? null,
   );
   const [musicPreferences, setMusicPreferences] = useState<MatchPreferences>(() => {
-    // Estrategia de hidratacion: cadenciaStore (SoT con sync Drive) primero,
-    // wizardStorage (sessionStorage) despues, EMPTY al final. Esto permite
-    // que las preferencias musicales sobrevivan al cierre de pestana, no
-    // solo al redirect OAuth de Spotify.
+    // Estrategia de hidratacion: cadenciaStore (SoT con sync Drive) primero
+    // para generos y allEnergetic; wizardStorage (sessionStorage) despues,
+    // EMPTY al final. La semilla (`seed`) solo se reutiliza si viene de
+    // sessionStorage (pestaña activa / vuelta del OAuth de Spotify); nunca
+    // desde localStorage para no congelar la misma lista entre sesiones.
     const fromCadencia = loadCadenciaData().musicPreferences;
     const base = fromCadencia ?? persisted?.musicPreferences ?? EMPTY_PREFERENCES;
-    // Auto-seed la primera vez. La semilla se persiste con el resto de
-    // musicPreferences, asi el OAuth callback de Spotify (full reload)
-    // reproduce exactamente la misma playlist al volver.
-    return base.seed === undefined ? { ...base, seed: makeRandomSeed() } : base;
+    const sessionSeed = persisted?.musicPreferences?.seed ?? makeRandomSeed();
+    return {
+      preferredGenres: base.preferredGenres,
+      allEnergetic: base.allEnergetic,
+      seed: sessionSeed,
+    };
   });
 
   // Sync musicPreferences -> cadenciaStore en cada cambio. cadenciaStore
   // es el SoT que el motor de Drive sync observa para propagar entre
-  // dispositivos. Misma normalizacion que userInputs: sin decision real del
-  // usuario (hasMusicPreferenceData ignora el seed, que es aleatorio del
-  // montaje) se persiste null → no-op cuando el store ya esta en null. Asi
-  // el `EMPTY_PREFERENCES + seed random` del primer render nunca bumpea
-  // `_sectionMeta.musicPreferences.updatedAt` ni compite en el merge LWW
-  // contra los generos guardados en Drive. El seed sigue viajando dentro de
-  // musicPreferences cuando hay generos marcados, y para el reload del OAuth
-  // lo cubre wizardStorage (sessionStorage).
+  // dispositivos. Persistimos sin `seed` (stripMusicPreferencesSeed) para
+  // que la semilla efimera de cada sesion no quede congelada en localStorage
+  // ni dispare subidas innecesarias a Drive al pulsar «Regenerar lista».
   useEffect(() => {
     updateSection(
       'musicPreferences',
-      hasMusicPreferenceData(musicPreferences) ? musicPreferences : null,
+      hasMusicPreferenceData(musicPreferences)
+        ? stripMusicPreferencesSeed(musicPreferences)
+        : null,
     );
   }, [musicPreferences]);
 
@@ -358,7 +386,12 @@ function WizardApp(): JSX.Element {
         dispatch({ type: 'RESET' });
       }
       if (detail.data.musicPreferences) {
-        setMusicPreferences(detail.data.musicPreferences);
+        const remotePrefs = detail.data.musicPreferences;
+        setMusicPreferences((prev) => ({
+          preferredGenres: remotePrefs.preferredGenres,
+          allEnergetic: remotePrefs.allEnergetic,
+          seed: prev.seed ?? makeRandomSeed(),
+        }));
       } else {
         // Mismo caso para preferencias: conservamos el seed local (aleatorio
         // de esta sesion, no es un dato del usuario) y vaciamos la decision.
@@ -467,9 +500,13 @@ function WizardApp(): JSX.Element {
   //
   // matchedList se lee via ref para no meterlo en las deps del efecto (evita
   // un bucle: generar la lista dispararia el efecto de nuevo).
-  const lastMatchSignatureRef = useRef<string | undefined>(undefined);
+  const lastMatchSignatureRef = useRef<string | undefined>(persisted?.matchSignature);
+  const [matchSignature, setMatchSignature] = useState<string | undefined>(
+    persisted?.matchSignature,
+  );
   const matchedListRef = useRef(matchedList);
   matchedListRef.current = matchedList;
+
   useEffect(() => {
     const signature = computeMatchSignature(
       routeSegments,
@@ -484,16 +521,20 @@ function WizardApp(): JSX.Element {
       hasRoute: routeSegments !== null,
     });
     lastMatchSignatureRef.current = signature;
+    setMatchSignature(signature);
     if (action === 'skip') return;
     if (action === 'clear') {
+      recordSessionMatchedListUses(matchedListRef.current);
       setMatchedList(null);
       setReplacedIndices(new Set());
       return;
     }
     // 'generate' — decideMatchListAction garantiza que hay ruta aqui.
     if (routeSegments === null) return;
+    recordSessionMatchedListUses(matchedListRef.current);
     const fresh = matchTracksToSegments(routeSegments, livePool, musicPreferences, {
       crossZoneMode,
+      previousUsageCount: getSessionTrackUses(),
     });
     setMatchedList(fresh);
     setReplacedIndices(new Set());
@@ -517,6 +558,7 @@ function WizardApp(): JSX.Element {
       musicSourceMode,
       playlistName,
       activeTemplateId,
+      ...(matchSignature !== undefined ? { matchSignature } : {}),
       ...(sourceType !== null ? { sourceType } : {}),
       ...(sessionPlan !== null ? { sessionPlan } : {}),
     });
@@ -531,6 +573,7 @@ function WizardApp(): JSX.Element {
     musicSourceMode,
     playlistName,
     activeTemplateId,
+    matchSignature,
     sourceType,
     sessionPlan,
   ]);
@@ -575,9 +618,11 @@ function WizardApp(): JSX.Element {
     meta: RouteMeta,
     track: GpxTrack | null,
   ): void => {
+    recordSessionMatchedListUses(matchedListRef.current);
     setRouteSegments(segments);
     setRouteMeta(meta);
     setGpxTrack(track);
+    setMusicPreferences((prev) => ({ ...prev, seed: makeRandomSeed() }));
   };
 
   // Re-segmenta el GPX cuando el usuario edita campos que afectan a la
@@ -630,10 +675,12 @@ function WizardApp(): JSX.Element {
       // Si cambia la rama, limpiamos los datos derivados de la rama anterior.
       // NOTA: uploadedCsvs YA NO se limpia aqui — son persistentes en
       // cadenciaStore desde Fase E y deben sobrevivir a cambios de rama.
+      recordSessionMatchedListUses(matchedListRef.current);
       setRouteSegments(null);
       setRouteMeta(null);
       setGpxTrack(null);
       setMatchedList(null);
+      setMusicPreferences((prev) => ({ ...prev, seed: makeRandomSeed() }));
       setReplacedIndices(new Set());
       setPlaylistName('');
       // Si dejamos la rama indoor, limpiamos el plan y la plantilla activa
@@ -680,11 +727,12 @@ function WizardApp(): JSX.Element {
   // limpiando todos los datos derivados, pero conserva los inputs fisiologicos
   // del usuario (peso, FC, etc.) — son los mismos para una segunda sesion.
   const handleResetWizard = (): void => {
+    recordSessionMatchedListUses(matchedListRef.current);
     setRouteSegments(null);
     setRouteMeta(null);
     setGpxTrack(null);
     setMatchedList(null);
-    setMusicPreferences({ ...EMPTY_PREFERENCES, seed: makeRandomSeed() });
+    setMusicPreferences((prev) => ({ ...prev, seed: makeRandomSeed() }));
     setReplacedIndices(new Set());
     // uploadedCsvs persiste deliberadamente: las listas del usuario son
     // del usuario, no de la sesion — sobreviven a "Crear otra playlist".
@@ -858,6 +906,7 @@ function WizardApp(): JSX.Element {
             }}
             onCsvRemoved={(id) => deleteUploadedCsv(id)}
             matched={matchedList}
+            onRegenerateSeed={handleRegenerateSeed}
             onAdvance={handleMatchedAdvance}
             onBack={handleBack}
             crossZoneMode={crossZoneMode}

@@ -12,7 +12,7 @@ import {
 } from './zoneCriteria';
 
 /** Tamaño del top-K para el sampling ponderado cuando hay seed. */
-const RANDOM_TOP_K = 5;
+const RANDOM_TOP_K = 25;
 
 /**
  * Distancia maxima en BPM al midpoint mas cercano (1:1 o alternativa) que se
@@ -53,6 +53,40 @@ export type CrossZoneMode = 'overlap' | 'discrete';
 
 export interface MatchOptions {
   crossZoneMode?: CrossZoneMode;
+  /**
+   * Conteo de apariciones de cada URI en listas generadas previamente.
+   * Mientras existan candidatos validos con menor numero de apariciones previas
+   * (idealmente 0, es decir, no emitidos en tiradas anteriores), el motor
+   * prioriza ese subconjunto antes de reciclar canciones ya escuchadas.
+   */
+  previousUsageCount?: ReadonlyMap<string, number>;
+}
+
+/**
+ * Filtra una lista de candidatos (ya ordenada por score descendente) quedandose
+ * con el subconjunto que tenga el menor numero de apariciones en generaciones
+ * anteriores (`previousUsageCount`).
+ */
+function filterByLeastPreviousUsage<T extends { track: Track }>(
+  candidates: readonly T[],
+  previousUsageCount: ReadonlyMap<string, number> | undefined,
+): readonly T[] {
+  if (
+    previousUsageCount === undefined ||
+    previousUsageCount.size === 0 ||
+    candidates.length <= 1
+  ) {
+    return candidates;
+  }
+  let minPrevUses = Number.POSITIVE_INFINITY;
+  for (const c of candidates) {
+    const uses = previousUsageCount.get(c.track.uri) ?? 0;
+    if (uses < minPrevUses) {
+      minPrevUses = uses;
+      if (minPrevUses === 0) break;
+    }
+  }
+  return candidates.filter((c) => (previousUsageCount.get(c.track.uri) ?? 0) === minPrevUses);
 }
 
 interface ChoiceResult {
@@ -93,19 +127,22 @@ function chooseTrack(
   usageCount: ReadonlyMap<string, number>,
   seed: number | undefined,
   slotIndex: number,
+  previousUsageCount?: ReadonlyMap<string, number>,
 ): ChoiceResult | null {
   // 1. Strict: cadencia OK + no usado.
+  //    - Priorizamos candidatos con menor uso en tiradas anteriores.
   //    - Sin seed: el primero (top-1) del ranking, comportamiento legacy.
   //    - Con seed: weighted sampling entre los top-K frescos. Misma semilla
   //      reproduce la misma eleccion gracias a hashSeed(seed, slotIndex).
   const freshCandidates = scoredCadenceCandidates.filter((c) => !used.has(c.track.uri));
   if (freshCandidates.length > 0) {
+    const preferredPool = filterByLeastPreviousUsage(freshCandidates, previousUsageCount);
     if (seed === undefined) {
-      const top = freshCandidates[0]!;
+      const top = preferredPool[0]!;
       return { track: top.track, score: top.score, quality: cadenceQuality };
     }
     const prng = mulberry32(hashSeed(seed, slotIndex));
-    const pick = pickWeightedFromTopK(freshCandidates, prng, RANDOM_TOP_K);
+    const pick = pickWeightedFromTopK(preferredPool, prng, RANDOM_TOP_K);
     if (pick) {
       return { track: pick.track, score: pick.score, quality: cadenceQuality };
     }
@@ -129,7 +166,18 @@ function chooseTrack(
       .sort((a, b) => b.score - a.score);
     const best = ranked[0]!;
     if (best.bpmDistance <= BEST_EFFORT_BPM_TOLERANCE) {
-      return { track: best.track, score: best.score, quality: 'best-effort' };
+      if (seed === undefined) {
+        return { track: best.track, score: best.score, quality: 'best-effort' };
+      }
+      const withinTolerance = ranked.filter(
+        (c) => c.bpmDistance <= BEST_EFFORT_BPM_TOLERANCE,
+      );
+      const preferredPool = filterByLeastPreviousUsage(withinTolerance, previousUsageCount);
+      const prng = mulberry32(hashSeed(seed, slotIndex));
+      const pick = pickWeightedFromTopK(preferredPool, prng, RANDOM_TOP_K);
+      if (pick) {
+        return { track: pick.track, score: pick.score, quality: 'best-effort' };
+      }
     }
     // El mejor candidato libre esta demasiado lejos: caer a 'repeated'.
   }
@@ -137,31 +185,29 @@ function chooseTrack(
   // 3. Repeated: catalogo entero usado o todos los frescos cayeron del floor.
   //    Las repeticiones son INEVITABLES aqui, asi que las REPARTIMOS en vez de
   //    machacar siempre el top-1: elegimos el candidato de cadencia MENOS
-  //    emitido hasta ahora (round-robin determinista). Antes se devolvia
-  //    scoredCadenceCandidates[0] incondicional y una sola cancion (la de mayor
-  //    score) absorbia todas las repeticiones de la zona ("Roxette x14"). Ahora
-  //    cada copia inevitable cae en el track menos repetido.
-  //
-  //    Desempate (orden total, 100% determinista, sin seed): a igualdad de
-  //    usos gana el de mayor score; como scoredCadenceCandidates ya viene
-  //    ordenado por score desc, recorrerlo y quedarnos con el PRIMERO de menor
-  //    uso da exactamente "menor uso → mayor score → orden estable original".
-  let best: { track: Track; score: number } | null = null;
+  //    emitido hasta ahora (round-robin determinista).
   let bestUses = Number.POSITIVE_INFINITY;
   for (const candidate of scoredCadenceCandidates) {
     const uses = usageCount.get(candidate.track.uri) ?? 0;
     if (uses < bestUses) {
-      best = candidate;
       bestUses = uses;
     }
   }
-  if (best) {
-    return { track: best.track, score: best.score, quality: 'repeated' };
+  const leastUsed = scoredCadenceCandidates.filter(
+    (c) => (usageCount.get(c.track.uri) ?? 0) === bestUses,
+  );
+  if (leastUsed.length > 0) {
+    const preferredLeastUsed = filterByLeastPreviousUsage(leastUsed, previousUsageCount);
+    if (seed === undefined) {
+      const first = preferredLeastUsed[0]!;
+      return { track: first.track, score: first.score, quality: 'repeated' };
+    }
+    const prng = mulberry32(hashSeed(seed, slotIndex));
+    const pick = pickWeightedFromTopK(preferredLeastUsed, prng, RANDOM_TOP_K);
+    if (pick) {
+      return { track: pick.track, score: pick.score, quality: 'repeated' };
+    }
   }
-  // Defensivo e inalcanzable en la práctica: los callers cortan antes si
-  // `tracks` está vacío y findCandidates siempre devuelve >= 1 candidato con
-  // catálogo no vacío, así que el bucle de arriba siempre asigna `best`.
-  // Presente solo para satisfacer el tipo (`best` parte de null).
   return null;
 }
 
@@ -178,17 +224,18 @@ export function matchTracksToSegments(
   preferences: MatchPreferences,
   options: MatchOptions = {},
 ): MatchedSegment[] {
-  const { crossZoneMode = 'overlap' } = options;
+  const { crossZoneMode = 'overlap', previousUsageCount } = options;
   if (crossZoneMode === 'discrete') {
-    return matchDiscrete(segments, tracks, preferences);
+    return matchDiscrete(segments, tracks, preferences, previousUsageCount);
   }
-  return matchOverlap(segments, tracks, preferences);
+  return matchOverlap(segments, tracks, preferences, previousUsageCount);
 }
 
 function matchOverlap(
   segments: readonly ClassifiedSegment[],
   tracks: readonly Track[],
   preferences: MatchPreferences,
+  previousUsageCount?: ReadonlyMap<string, number>,
 ): MatchedSegment[] {
   const used = new Set<string>();
   // Cuantas veces se ha EMITIDO cada URI. `used` (booleano) sirve a las reglas
@@ -227,6 +274,7 @@ function matchOverlap(
       usageCount,
       preferences.seed,
       slotIndex,
+      previousUsageCount,
     );
     slotIndex++;
 
@@ -261,6 +309,7 @@ function matchDiscrete(
   segments: readonly ClassifiedSegment[],
   tracks: readonly Track[],
   preferences: MatchPreferences,
+  previousUsageCount?: ReadonlyMap<string, number>,
 ): MatchedSegment[] {
   const used = new Set<string>();
   // Ver nota en matchOverlap: `usageCount` reparte las repeticiones (regla 3).
@@ -294,6 +343,7 @@ function matchDiscrete(
         usageCount,
         preferences.seed,
         slotIndex,
+        previousUsageCount,
       );
       slotIndex++;
       if (!choice) {

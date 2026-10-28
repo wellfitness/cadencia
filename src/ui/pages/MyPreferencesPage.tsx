@@ -23,7 +23,12 @@ import type { SavedSession } from '@core/sync/types';
 import { navigateInApp } from '@ui/utils/navigation';
 import { BIKE_TYPE_LABELS } from '@core/power';
 import { getTopMacroGenres, loadNativeTracks, migrateLegacyGenres } from '@core/tracks';
-import { EMPTY_PREFERENCES, type MatchPreferences } from '@core/matching';
+import {
+  EMPTY_PREFERENCES,
+  hasMusicPreferenceData,
+  stripMusicPreferencesSeed,
+  type MatchPreferences,
+} from '@core/matching';
 import { useGenreCoverage } from '@ui/hooks/useGenreCoverage';
 import { clearAllUserInputs } from '@core/user';
 import { updateSection } from '@ui/state/cadenciaStore';
@@ -822,11 +827,18 @@ function CatalogSection({ data }: SectionProps): JSX.Element {
 
   const prefs: MatchPreferences = data.musicPreferences ?? EMPTY_PREFERENCES;
 
+  const savePrefs = (next: MatchPreferences): void => {
+    updateSection(
+      'musicPreferences',
+      hasMusicPreferenceData(next) ? stripMusicPreferencesSeed(next) : null,
+    );
+  };
+
   const handleGenresChange = (preferredGenres: string[]): void => {
-    updateSection('musicPreferences', { ...prefs, preferredGenres });
+    savePrefs({ ...prefs, preferredGenres });
   };
   const handleAllEnergeticChange = (e: ChangeEvent<HTMLInputElement>): void => {
-    updateSection('musicPreferences', { ...prefs, allEnergetic: e.target.checked });
+    savePrefs({ ...prefs, allEnergetic: e.target.checked });
   };
 
   return (

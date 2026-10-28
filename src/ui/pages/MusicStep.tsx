@@ -52,6 +52,8 @@ export interface MusicStepProps {
   onCsvRemoved: (id: string) => void;
   /** Matching base calculado en App. null antes del primer calculo. */
   matched: readonly MatchedSegment[] | null;
+  /** Regenera la lista con una nueva semilla aleatoria. */
+  onRegenerateSeed?: () => void;
   /** Avanza al siguiente paso. El matching ya esta sincronizado en App. */
   onAdvance: () => void;
   onBack: () => void;
@@ -76,6 +78,7 @@ export function MusicStep({
   onCsvUploaded,
   onCsvRemoved,
   matched,
+  onRegenerateSeed,
   onAdvance,
   onBack,
   crossZoneMode = 'overlap',
@@ -338,20 +341,33 @@ export function MusicStep({
       {bestEffortSlots > 0 && <BestEffortBanner count={bestEffortSlots} />}
 
       <Card title="Tu lista" titleIcon="queue_music">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 mb-3">
-          <p className="text-sm text-gris-600">
-            <strong className="text-gris-800 tabular-nums">{list.length}</strong> temas
-            para <strong className="text-gris-800 tabular-nums">{totalMinutes} min</strong> de
-            ruta
-          </p>
-          <span className="text-xs text-gris-500 italic">
-            Vista previa — podrás editarla en el siguiente paso.
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <p className="text-sm text-gris-600">
+              <strong className="text-gris-800 tabular-nums">{list.length}</strong> temas
+              para <strong className="text-gris-800 tabular-nums">{totalMinutes} min</strong> de
+              ruta
+            </p>
+            <span className="text-xs text-gris-500 italic">
+              Vista previa, podrás editarla en el siguiente paso.
+            </span>
+          </div>
+          {onRegenerateSeed !== undefined && list.length > 0 && (
+            <Button
+              variant="accent"
+              size="sm"
+              iconLeft="casino"
+              onClick={onRegenerateSeed}
+              title="Genera una lista nueva con la misma ruta y catálogo, eligiendo canciones distintas entre los mejores candidatos de cada tramo."
+            >
+              Regenerar lista
+            </Button>
+          )}
         </div>
         {list.length === 0 ? (
           <p className="text-sm text-gris-500 italic">
             {needsUserUpload
-              ? 'Sin temas que mostrar — sube al menos un CSV válido o cambia la fuente del catálogo.'
+              ? 'Sin temas que mostrar. Sube al menos un CSV válido o cambia la fuente del catálogo.'
               : tracks.length === 0
                 ? 'Sin temas en el catálogo activo. Sube un CSV o cambia la fuente.'
                 : 'Sin temas que mostrar. Vuelve a Plan para procesar un GPX.'}

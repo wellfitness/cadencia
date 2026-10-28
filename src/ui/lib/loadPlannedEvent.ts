@@ -1,7 +1,7 @@
 import { saveWizardState, type WizardState } from '@ui/state/wizardStorage';
 import { loadCadenciaData } from '@ui/state/cadenciaStore';
 import { getSavedSession } from '@core/sessions/saved';
-import { EMPTY_PREFERENCES } from '@core/matching';
+import { EMPTY_PREFERENCES, makeRandomSeed } from '@core/matching';
 import type { PlannedEvent, EventInstance } from '@core/calendar';
 
 /**
@@ -22,19 +22,24 @@ const STEP_ROUTE = 2;
 const STEP_MUSIC = 3;
 
 /**
- * Construye el WizardState base con el snapshot reactivo de
- * musicPreferences del cadenciaStore (asi el usuario mantiene sus
- * generos preferidos / "todo con energia" / seed).
+ * Construye el WizardState base con el snapshot de preferencias musicales del
+ * cadenciaStore (generos preferidos y "todo con energia") y una semilla
+ * aleatoria nueva para esta sesion.
  */
 function baseWizardState(): WizardState {
   const data = loadCadenciaData();
+  const basePrefs = data.musicPreferences ?? EMPTY_PREFERENCES;
   return {
     currentStep: STEP_DATA,
     completedSteps: [],
     routeSegments: null,
     routeMeta: null,
     matchedList: null,
-    musicPreferences: data.musicPreferences ?? EMPTY_PREFERENCES,
+    musicPreferences: {
+      preferredGenres: basePrefs.preferredGenres,
+      allEnergetic: basePrefs.allEnergetic,
+      seed: makeRandomSeed(),
+    },
   };
 }
 

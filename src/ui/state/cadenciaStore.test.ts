@@ -48,6 +48,24 @@ describe('cadenciaStore', () => {
     expect(loadCadenciaData().musicPreferences).toEqual(EMPTY_PREFERENCES);
   });
 
+  it('loadCadenciaData limpia la semilla heredada (seed) de musicPreferences en localStorage', () => {
+    const raw = loadCadenciaData();
+    raw.musicPreferences = {
+      preferredGenres: ['rock'],
+      allEnergetic: true,
+      seed: 123456,
+    };
+    raw._sectionMeta.musicPreferences = { updatedAt: '2026-10-28T10:00:00Z' };
+    saveCadenciaData(raw);
+
+    const reloaded = loadCadenciaData();
+    expect(reloaded.musicPreferences).toEqual({
+      preferredGenres: ['rock'],
+      allEnergetic: true,
+    });
+    expect(reloaded.musicPreferences && 'seed' in reloaded.musicPreferences).toBe(false);
+  });
+
   it('clearCadenciaData borra localStorage', () => {
     updateSection('userInputs', { ...EMPTY_USER_INPUTS, weightKg: 70 });
     clearCadenciaData();

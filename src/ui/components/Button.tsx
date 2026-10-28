@@ -23,7 +23,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'text-sm px-3 py-2 min-h-[36px]',
+  sm: 'text-sm px-3 py-2 min-h-[44px]',
   // Touch target del design-system: 44px movil, 48px desktop
   md: 'text-base px-4 py-2.5 min-h-[44px] md:min-h-[48px]',
   lg: 'text-base px-6 py-3 min-h-[48px] md:min-h-[52px]',

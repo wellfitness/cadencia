@@ -1,5 +1,6 @@
 export type { MatchPreferences, MatchedSegment, MatchQuality, ZoneMusicCriteria } from './types';
-export { EMPTY_PREFERENCES, hasMusicPreferenceData } from './types';
+export { EMPTY_PREFERENCES, hasMusicPreferenceData, stripMusicPreferencesSeed } from './types';
+export { makeRandomSeed } from './random';
 export { ZONE_MUSIC_CRITERIA, applyAllEnergetic, getZoneCriteria } from './zoneCriteria';
 export { scoreTrack } from './score';
 export {

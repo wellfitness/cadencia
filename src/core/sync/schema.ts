@@ -1,3 +1,4 @@
+import { stripMusicPreferencesSeed } from '../matching/types';
 import { SCHEMA_VERSION, type SyncedData } from './types';
 
 export function emptySyncedData(): SyncedData {
@@ -74,7 +75,10 @@ export function normalizeSyncedData(data: SyncedData): SyncedData {
         ? { ...empty._sectionMeta, ...d._sectionMeta }
         : empty._sectionMeta,
     userInputs: d.userInputs ?? null,
-    musicPreferences: d.musicPreferences ?? null,
+    musicPreferences:
+      d.musicPreferences !== null && d.musicPreferences !== undefined
+        ? stripMusicPreferencesSeed(d.musicPreferences)
+        : null,
     savedSessions: Array.isArray(d.savedSessions) ? d.savedSessions : [],
     uploadedCsvs: Array.isArray(d.uploadedCsvs) ? d.uploadedCsvs : [],
     nativeCatalogPrefs: d.nativeCatalogPrefs ?? null,
