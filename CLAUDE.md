@@ -205,7 +205,7 @@ Detalles (endpoints concretos, CSP para previews del iframe embed, modelo BYOC c
 | Subagente | Cuándo usar |
 |---|---|
 | **`explorador`** | Para explorar más de 3 archivos o rastrear la arquitectura de audio/BPM sin saturar el contexto principal. |
-| **`revisor`** | **Obligatorio** antes de dar por terminado cualquier cambio de código. Audita el diff frente al plan, verifica la tipografía (`Righteous` / `ABeeZee`), los cálculos en `src/core/` y ejecuta `pnpm typecheck`, `pnpm lint` y `pnpm test`. |
+| **`revisor`** | **Obligatorio antes de `git push` o de juntar con `main`**, una sola vez sobre todo lo que se sube, o al terminar un plan (regla global de Elena, 15-oct-2026). No tras cada cambio. Audita el diff frente al plan con alcance proporcional al cambio y solo informa de fallos con impacto (ver `~/.claude/agents/revisor.md`). Aquí mira sobre todo la tipografía (`Righteous` / `ABeeZee`) y los cálculos en `src/core/`. `pnpm typecheck` y `pnpm lint` ya los pasa el pre-commit, así que cita su salida. Las pruebas no están en el pre-commit y las lanza él con `pnpm vitest run`. |
 | **`seguridad`** | Para auditar flujos sensibles (OAuth PKCE de Spotify, tokens en `sessionStorage` / Google GIS `drive.appdata` en `localStorage`). |
 
 > **Reglas de invocación:**
