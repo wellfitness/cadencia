@@ -23,8 +23,8 @@ ErrorDocument 404 /404.html
 
 # Textos para agentes (llms.txt e index.md) con sus tildes
 <IfModule mod_mime.c>
-  AddType text/markdown .md
-  AddCharset utf-8 .md .txt
+  AddType "text/markdown; charset=utf-8" .md
+  AddType "text/plain; charset=utf-8" .txt
 </IfModule>
 
 # Compresion gzip / brotli para assets de texto (Hostinger soporta ambos)
@@ -45,7 +45,8 @@ ErrorDocument 404 /404.html
   # Markdown no se guarda en ninguna cache para que no llegue a un navegador.
   <FilesMatch "^index\.(html|md)$">
     Header append Vary Accept
-    Header set Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\""
+    # Sin comillas internas: el servidor de Hostinger publica las barras de \"
+    Header set Link "</llms.txt>; rel=describedby"
   </FilesMatch>
   <FilesMatch "\.md$">
     Header set Cache-Control "no-store"
