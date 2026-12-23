@@ -28,6 +28,12 @@
   <FilesMatch "\.(html|webmanifest)$">
     Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
+  # Los archivos del service worker no llevan hash: si se cachean, quien tenga la
+  # app instalada no recibe las versiones nuevas. Va despues de la regla de .js
+  # para que mande sobre ella.
+  <FilesMatch "^(sw|registerSW)\.js$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
 </IfModule>
 
 # Forzar HTTPS (Hostinger te activa el SSL gratuito automaticamente)
