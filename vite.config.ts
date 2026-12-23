@@ -22,6 +22,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {
+        // El mapa del service worker incluiria rutas del ordenador que compila.
+        sourcemap: false,
         // El bundle principal supera los 2 MiB por defecto desde la expansion
         // del catalogo a 10.000 tracks (CSV bundled). Subimos el limite a
         // 5 MiB para que el SW lo precachee igualmente — sin esto la PWA no
@@ -113,8 +115,8 @@ export default defineConfig({
     outDir: 'dist',
     // 'hidden' genera archivos .map para debugging propio pero NO incluye la
     // linea `//# sourceMappingURL=...` al final del .js. Resultado: el navegador
-    // no descarga el .map en modo normal (ahorra bandwidth), pero podemos
-    // subirlos al servidor y leerlos manualmente cuando haga falta depurar.
+    // no los busca y quedan en dist/ para depurar en local. No se publican:
+    // el deploy los salta y .htaccess responde 404 a cualquier .map.
     sourcemap: 'hidden',
     rollupOptions: {
       output: {

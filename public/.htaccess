@@ -12,6 +12,10 @@ ErrorDocument 404 /404.html
   RewriteCond %{HTTP_ACCEPT} text/markdown [NC]
   RewriteRule ^(index\.html)?$ /index.md [L]
 
+  # Mapas de codigo: solo para depurar en local. Cubre tambien los que queden
+  # en el servidor de publicaciones anteriores.
+  RewriteRule \.map$ - [R=404,L]
+
   # Si la URL es un fichero o directorio real, servirlo directamente
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d
