@@ -281,6 +281,15 @@ Para cada segmento `(zona, profile, duración)`:
    Esto garantiza que NUNCA se repita una canción mientras quede una alternativa fresca, aunque su cadencia no sea ideal. La UI marca los `best-effort` y `repeated` para que el usuario sepa que mejorará subiendo más listas.
 4. **Una entrada por canción**: si una canción es lo bastante larga para cubrir varios segmentos consecutivos de la misma zona, aparece una sola vez en la playlist. Comportamiento controlado por `crossZoneMode: 'overlap' | 'discrete'` (overlap por defecto en modo GPX, discrete en modo sesión).
 
+**Canciones prioritarias** (`src/core/matching/priority.ts`, opción `priorityTracks`): la propuesta de un asistente de IA puede pedir canciones concretas y reservarlas para un tramo. Es un filtro previo a la elección `strict`, no un extra en la puntuación, y se queda con el primer grupo que tenga candidatas sin usar que encajen en cadencia:
+
+1. Reservadas para el momento en el que empieza la canción.
+2. Propuestas sin reserva, o cuya reserva ya pasó sin que sonaran.
+3. El resto del catálogo.
+4. Reservadas para más adelante, solo si no queda otra opción.
+
+La cadencia sigue siendo excluyente y la regla de cero repeticiones no cambia. Dentro del grupo elegido se aplican la rotación entre listas y la semilla. La reserva es una preferencia, porque en una ruta GPX una canción larga puede cubrir entero un tramo corto. Sin `priorityTracks`, el resultado y `computeMatchSignature` son idénticos a los de siempre.
+
 **Pre-check de cobertura** (`src/core/matching/poolCoverage.ts`): `MusicStep` invoca `analyzePoolCoverage(segments, tracks, preferences)`. **NO bloquea el avance** — es informativo. Si `neededTotal > availableTotal`, la UI muestra un panel sugiriendo subir más listas para evitar repeticiones, pero el usuario puede seguir adelante (la playlist se genera con repeticiones marcadas).
 
 **Sustitución manual («Otro tema»)** (`src/core/matching/replaceTrack.ts` → `getAlternativesForSegment`, `replaceTrackInSegment`): el usuario puede sustituir cualquier track de la playlist final desde un dropdown que muestra alternativas válidas no repetidas. Política en dos niveles:
@@ -413,6 +422,19 @@ Cero configuración técnica del lado del operador del repo: el código no lee n
 - **YouTube Music**: no tiene API oficial; las soluciones no oficiales (ytmusicapi y similares) requieren cookies del usuario y violan ToS.
 
 Si en el futuro se quisiera soportar otras plataformas, requeriría cambio arquitectónico (mini-backend que firme tokens).
+
+### Propuesta musical con un asistente de IA
+
+En el paso «Música», la persona puede pedir a su asistente (Claude, ChatGPT, Gemini u otro) canciones para su sesión. Cadencia no llama a ninguna IA ni guarda claves. Hay dos vías con la misma lógica (`src/core/proposal/`):
+
+- **Copiar y pegar** (`AiProposalCard`), en cualquier navegador.
+- **WebMCP** (`src/integrations/webmcp/`, `useWebMcpTools`), en navegadores con asistente compatible. Registra `get_session_music_brief` y `propose_music` en `document.modelContext` solo mientras se ve el paso «Música». La API es experimental. Sin soporte no ocurre nada visible. En Chrome estable requiere una prueba de origen que Cadencia **no** tiene solicitada.
+
+**Qué se envía:** deporte, duración, tramos en orden (duración, zona, perfil y si sube o baja), canciones necesarias, rangos de BPM y géneros admitidos, más lo que la persona escriba. **Qué no se envía nunca:** peso, frecuencia cardíaca, FTP, potencia, edad, sexo, nombre de la ruta, coordenadas, ni canciones, historial o recuentos del catálogo. Las [condiciones para desarrolladores de Spotify](https://developer.spotify.com/policy) prohíben introducir su contenido en modelos de IA. Si el asistente ya tiene acceso al Spotify de la persona, se le pide que lo use por su cuenta.
+
+**Qué se recibe:** géneros, energía, canciones (título, artista y tramo opcional) y artistas. La entrada no es fiable, así que `parseMusicProposal` la valida, limita su tamaño y descarta BPM y URIs. Los BPM salen siempre del catálogo. `resolveProposal` busca en el catálogo activo y elige una sola versión de cada tema.
+
+**Estado:** es temporal. Vive en `useAiProposal` y en `sessionStorage`, manda sobre las preferencias guardadas sin modificarlas y no llega a Drive. Si aplicarla o quitarla descarta canciones cambiadas a mano, se pide confirmación. Si cambian los tramos, se conserva sin sus reservas. Se borra al procesar otra ruta, cambiar de tipo de sesión o crear otra lista.
 
 ---
 

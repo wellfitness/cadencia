@@ -96,6 +96,7 @@ src/
     matching/                 # Motor de scoring zona ↔ track (determinista)
     tracks/                   # Carga y deduplicación de CSVs
     user/                     # UserInputsRaw, validación bifurcada por (sport, mode), persistencia
+    proposal/                 # Propuesta musical de un asistente de IA: resumen de sesión, validación y búsqueda
     playlist/                 # Builder de nombre/descripción, historial real, stats
     sessionFormats/           # Import/export .zwo (Zwift Workout)
     sync/                     # Motor de sync (puro, agnóstico de Drive): LWW + tombstones
@@ -106,6 +107,7 @@ src/
   integrations/
     spotify/                  # OAuth PKCE + endpoints search/playlists/items, errores tipados
     gdrive/                   # GIS auth + Drive REST + orquestador sync (debounce + polling)
+    webmcp/                   # Herramientas para el asistente de IA del navegador (experimental, opcional)
 
   ui/
     components/               # Stepper, session-builder, sync, calendar, tv, BYOC, etc.
