@@ -1,9 +1,15 @@
 import type { ClassifiedSegment } from '../segmentation/types';
 import type { Track } from '../tracks/types';
 import { findCandidates } from './candidates';
+import { filterByPriority } from './priority';
 import { hashSeed, mulberry32, pickWeightedFromTopK } from './random';
 import { scoreTrack } from './score';
-import type { MatchPreferences, MatchedSegment, ZoneMusicCriteria } from './types';
+import type {
+  MatchPreferences,
+  MatchedSegment,
+  PriorityTracks,
+  ZoneMusicCriteria,
+} from './types';
 import {
   applyAllEnergetic,
   getZoneCriteria,
@@ -60,6 +66,11 @@ export interface MatchOptions {
    * prioriza ese subconjunto antes de reciclar canciones ya escuchadas.
    */
   previousUsageCount?: ReadonlyMap<string, number>;
+  /**
+   * Canciones que van antes que el resto mientras encajen en cadencia, con
+   * reserva opcional de tramo. Ausente o vacio = comportamiento de siempre.
+   */
+  priorityTracks?: PriorityTracks;
 }
 
 /**
@@ -127,16 +138,21 @@ function chooseTrack(
   usageCount: ReadonlyMap<string, number>,
   seed: number | undefined,
   slotIndex: number,
-  previousUsageCount?: ReadonlyMap<string, number>,
+  slotStartSec: number,
+  { previousUsageCount, priorityTracks }: MatchOptions,
 ): ChoiceResult | null {
   // 1. Strict: cadencia OK + no usado.
+  //    - Primero las canciones prioritarias (propuesta del usuario).
   //    - Priorizamos candidatos con menor uso en tiradas anteriores.
   //    - Sin seed: el primero (top-1) del ranking, comportamiento legacy.
   //    - Con seed: weighted sampling entre los top-K frescos. Misma semilla
   //      reproduce la misma eleccion gracias a hashSeed(seed, slotIndex).
   const freshCandidates = scoredCadenceCandidates.filter((c) => !used.has(c.track.uri));
   if (freshCandidates.length > 0) {
-    const preferredPool = filterByLeastPreviousUsage(freshCandidates, previousUsageCount);
+    const preferredPool = filterByLeastPreviousUsage(
+      filterByPriority(freshCandidates, priorityTracks, slotStartSec),
+      previousUsageCount,
+    );
     if (seed === undefined) {
       const top = preferredPool[0]!;
       return { track: top.track, score: top.score, quality: cadenceQuality };
@@ -224,18 +240,18 @@ export function matchTracksToSegments(
   preferences: MatchPreferences,
   options: MatchOptions = {},
 ): MatchedSegment[] {
-  const { crossZoneMode = 'overlap', previousUsageCount } = options;
+  const { crossZoneMode = 'overlap' } = options;
   if (crossZoneMode === 'discrete') {
-    return matchDiscrete(segments, tracks, preferences, previousUsageCount);
+    return matchDiscrete(segments, tracks, preferences, options);
   }
-  return matchOverlap(segments, tracks, preferences, previousUsageCount);
+  return matchOverlap(segments, tracks, preferences, options);
 }
 
 function matchOverlap(
   segments: readonly ClassifiedSegment[],
   tracks: readonly Track[],
   preferences: MatchPreferences,
-  previousUsageCount?: ReadonlyMap<string, number>,
+  options: MatchOptions,
 ): MatchedSegment[] {
   const used = new Set<string>();
   // Cuantas veces se ha EMITIDO cada URI. `used` (booleano) sirve a las reglas
@@ -274,7 +290,8 @@ function matchOverlap(
       usageCount,
       preferences.seed,
       slotIndex,
-      previousUsageCount,
+      seg.startSec,
+      options,
     );
     slotIndex++;
 
@@ -309,7 +326,7 @@ function matchDiscrete(
   segments: readonly ClassifiedSegment[],
   tracks: readonly Track[],
   preferences: MatchPreferences,
-  previousUsageCount?: ReadonlyMap<string, number>,
+  options: MatchOptions,
 ): MatchedSegment[] {
   const used = new Set<string>();
   // Ver nota en matchOverlap: `usageCount` reparte las repeticiones (regla 3).
@@ -343,7 +360,8 @@ function matchDiscrete(
         usageCount,
         preferences.seed,
         slotIndex,
-        previousUsageCount,
+        seg.startSec + coveredSec,
+        options,
       );
       slotIndex++;
       if (!choice) {

@@ -1,7 +1,7 @@
 import type { ClassifiedSegment } from '../segmentation/types';
 import type { Track } from '../tracks/types';
 import type { CrossZoneMode } from './match';
-import type { MatchPreferences } from './types';
+import type { MatchPreferences, PriorityTracks } from './types';
 
 /** Separador de control entre tracks (ASCII Record Separator, 0x1e). Un byte
  *  que no aparece en uris ni generos, para marcar la frontera de cada registro
@@ -24,6 +24,19 @@ function fnv1aUpdate(hash: number, str: string): number {
     h = Math.imul(h, 0x01000193);
   }
   return h >>> 0;
+}
+
+/**
+ * Parte de la firma para las canciones prioritarias. Ordenada, porque el motor
+ * no depende del orden de insercion. Vacia si no hay, para que la firma sea la
+ * misma que antes de existir las prioridades.
+ */
+function priorityPart(priorityTracks: PriorityTracks | undefined): string {
+  if (priorityTracks === undefined || priorityTracks.size === 0) return '';
+  const entries = [...priorityTracks]
+    .map(([uri, window]) => (window ? `${uri}@${window.fromSec}-${window.toSec}` : uri))
+    .sort();
+  return `#prio:${entries.join(',')}`;
 }
 
 /**
@@ -51,6 +64,7 @@ export function computeMatchSignature(
   livePool: readonly Track[],
   prefs: MatchPreferences,
   crossZoneMode: CrossZoneMode,
+  priorityTracks?: PriorityTracks,
 ): string {
   if (routeSegments === null) return 'route:null';
 
@@ -73,5 +87,5 @@ export function computeMatchSignature(
     seed: prefs.seed ?? null,
   });
 
-  return `${segPart}#${poolPart}#${prefsPart}#${crossZoneMode}`;
+  return `${segPart}#${poolPart}#${prefsPart}#${crossZoneMode}${priorityPart(priorityTracks)}`;
 }
