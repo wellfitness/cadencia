@@ -12,3 +12,4 @@ export {
   type TempoRange,
 } from './brief';
 export { buildRequestText, suggestedSongCount } from './requestText';
+export { countFittingSongs, resolveProposal, type ResolvedProposal } from './resolve';

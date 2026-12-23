@@ -120,3 +120,15 @@ export interface MatchedSegment extends ClassifiedSegment {
   matchScore: number;
   matchQuality: MatchQuality;
 }
+
+/** Intervalo de la sesión, en segundos desde el inicio. `toSec` no se incluye. */
+export interface TimeWindow {
+  fromSec: number;
+  toSec: number;
+}
+
+/**
+ * Canciones que deben ir antes que el resto, por URI. El valor es el intervalo
+ * para el que se reservan, o null si pueden sonar en cualquier momento.
+ */
+export type PriorityTracks = ReadonlyMap<string, TimeWindow | null>;
