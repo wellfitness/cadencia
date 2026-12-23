@@ -101,13 +101,14 @@ describe('AiProposalCard', () => {
     );
     expect(screen.getByRole('status')).toHaveTextContent('Géneros para esta sesión: Rock');
     expect(screen.getByText('Dos, Y')).toBeInTheDocument();
+    expect(screen.getByText('Puedes subir una lista tuya que las incluya.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Quitar propuesta' }));
     expect(props.onRemove).toHaveBeenCalledOnce();
   });
 
   it.each([
     [{ foundCount: 0, fittingCount: 0, playingCount: 0 }, /ninguna de estas canciones/i],
-    [{ fittingCount: 0, playingCount: 0 }, /no coinciden con el ritmo/i],
+    [{ fittingCount: 0, playingCount: 0 }, /Están en tu catálogo, pero no coinciden con el ritmo de esta sesión\./],
   ])('explica por qué no suena ninguna: %j', (overrides, message) => {
     renderCard({ active: view(overrides) });
     expect(screen.getByRole('status')).toHaveTextContent(message);

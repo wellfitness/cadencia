@@ -21,6 +21,7 @@ export interface AiProposalCardProps {
   onRemove: () => void;
 }
 
+const UPLOAD_HINT = 'Puedes subir una lista tuya que las incluya.';
 const NOT_FOUND_MESSAGE =
   'No encontramos una propuesta en ese texto. Pega la respuesta completa de tu asistente.';
 const TOO_MANY_MESSAGE = `La propuesta es demasiado larga. Pide a tu asistente un máximo de ${PROPOSAL_LIMITS.songs} canciones y ${PROPOSAL_LIMITS.artists} artistas.`;
@@ -97,16 +98,16 @@ function describeSongs({ proposal, foundCount, fittingCount, playingCount }: Act
   if (foundCount === 0) {
     return {
       summary: 'Ninguna de estas canciones está en tu catálogo.',
-      hint: 'Puedes subir una lista tuya que las incluya.',
+      hint: UPLOAD_HINT,
     };
   }
   const found = `${foundCount === 1 ? 'Encontrada' : 'Encontradas'} ${foundCount} de ${total} ${total === 1 ? 'canción' : 'canciones'}.`;
   if (fittingCount === 0) {
-    return { summary: found, hint: 'No coinciden con el ritmo de esta sesión.' };
+    return { summary: found, hint: 'Están en tu catálogo, pero no coinciden con el ritmo de esta sesión.' };
   }
   return {
     summary: `${found} ${playingCount} ${playingCount === 1 ? 'suena' : 'suenan'} en tu lista.`,
-    hint: foundCount < total ? 'Puedes subir una lista tuya que incluya las que faltan.' : null,
+    hint: null,
   };
 }
 
@@ -136,19 +137,24 @@ function MissingItems({ active }: { active: ActiveProposalView }): JSX.Element |
     ...active.missingArtists,
   ];
   if (items.length === 0) return null;
+  // Si no se encontró ninguna canción, el resumen ya lo sugiere.
+  const alreadyHinted = active.proposal.songs.length > 0 && active.foundCount === 0;
   return (
-    <details className="mt-2 text-sm text-gris-700">
-      <summary className="cursor-pointer font-semibold text-turquesa-800 py-3">
-        {items.length === 1
-          ? 'Ver la que no está en tu catálogo'
-          : `Ver las ${items.length} que no están en tu catálogo`}
-      </summary>
-      <ul className="list-disc space-y-1 pl-5 break-words">
-        {items.map((item, i) => (
-          <li key={`${i}-${item}`}>{item}</li>
-        ))}
-      </ul>
-    </details>
+    <>
+      <details className="mt-2 text-sm text-gris-700">
+        <summary className="cursor-pointer font-semibold text-turquesa-800 py-3">
+          {items.length === 1
+            ? 'Ver la que no está en tu catálogo'
+            : `Ver las ${items.length} que no están en tu catálogo`}
+        </summary>
+        <ul className="list-disc space-y-1 pl-5 break-words">
+          {items.map((item, i) => (
+            <li key={`${i}-${item}`}>{item}</li>
+          ))}
+        </ul>
+      </details>
+      {!alreadyHinted && <p className="text-sm text-gris-700">{UPLOAD_HINT}</p>}
+    </>
   );
 }
 
