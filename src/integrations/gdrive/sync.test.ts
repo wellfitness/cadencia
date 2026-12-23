@@ -89,6 +89,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   await disconnect();
 });
 
@@ -148,6 +149,10 @@ describe('pull() via connect()', () => {
   });
 
   it('Caso B (Bug #2): borrado local + cambio remoto nuevo => tombstones se respetan', async () => {
+    // Reloj fijo: los tombstones se purgan a los 30 dias, asi que con el reloj
+    // real esta prueba caducaba un mes despues de sus fechas.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-05-15T12:00:00Z'));
     // Setup: usuario borra TODAS sus sesiones (9 tombstones). Mientras, otro
     // dispositivo anyade 1 sesion nueva con id distinto → remote.updatedAt > local.
     // Riqueza local (0 vivas) << riqueza remote (10 vivas) → la anti-regresion
