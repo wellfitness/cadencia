@@ -29,6 +29,7 @@ import { dedupeByUri, loadNativeTracks, type Track } from '@core/tracks';
 import { Stepper, type StepperStep } from '@ui/components/Stepper';
 import { AndroidBetaButton } from '@ui/components/AndroidBetaButton';
 import { Card } from '@ui/components/Card';
+import { ConfirmDialog } from '@ui/components/ConfirmDialog';
 import { Logo } from '@ui/components/Logo';
 import { MaterialIcon } from '@ui/components/MaterialIcon';
 import { TodayBadge } from '@ui/components/TodayBadge';
@@ -74,6 +75,7 @@ import {
 import { loadCadenciaData, updateSection, useCadenciaData } from '@ui/state/cadenciaStore';
 import { createUploadedCsv, deleteUploadedCsv } from '@core/csvs/uploadedCsvs';
 import type { SyncedData } from '@core/sync/types';
+import { useAiProposal } from '@ui/hooks/useAiProposal';
 
 const STEPS: readonly StepperStep[] = [
   { label: 'Tipo', icon: 'tune' },
@@ -486,6 +488,20 @@ function WizardApp(): JSX.Element {
   // los dropdowns de "Otro tema" necesitan el mismo modo coherente.
   const crossZoneMode: CrossZoneMode = sourceType === 'session' ? 'discrete' : 'overlap';
 
+  // Propuesta musical de un asistente de IA. Temporal: manda sobre las
+  // preferencias guardadas solo en esta sesion y nunca se escribe en ellas.
+  // El matching usa `aiProposal.preferences`, no `musicPreferences`.
+  const aiProposal = useAiProposal({
+    initial: persisted?.aiProposal ?? null,
+    segments: routeSegments,
+    pool: livePool,
+    basePreferences: musicPreferences,
+    crossZoneMode,
+    matched: matchedList,
+    hasManualChanges: replacedIndices.size > 0,
+  });
+  const { preferences: matchPreferences, priorityTracks } = aiProposal;
+
   // Matching base. Dos objetivos que coexisten (ver decideMatchListAction):
   //
   //  1. PRESERVAR las ediciones manuales tras el full-reload del OAuth: la
@@ -511,8 +527,9 @@ function WizardApp(): JSX.Element {
     const signature = computeMatchSignature(
       routeSegments,
       livePool,
-      musicPreferences,
+      matchPreferences,
       crossZoneMode,
+      priorityTracks,
     );
     const action = decideMatchListAction({
       isInitialRun: lastMatchSignatureRef.current === undefined,
@@ -532,13 +549,14 @@ function WizardApp(): JSX.Element {
     // 'generate' — decideMatchListAction garantiza que hay ruta aqui.
     if (routeSegments === null) return;
     recordSessionMatchedListUses(matchedListRef.current);
-    const fresh = matchTracksToSegments(routeSegments, livePool, musicPreferences, {
+    const fresh = matchTracksToSegments(routeSegments, livePool, matchPreferences, {
       crossZoneMode,
+      priorityTracks,
       previousUsageCount: getSessionTrackUses(),
     });
     setMatchedList(fresh);
     setReplacedIndices(new Set());
-  }, [routeSegments, livePool, musicPreferences, crossZoneMode]);
+  }, [routeSegments, livePool, matchPreferences, crossZoneMode, priorityTracks]);
 
   // Paso al que volver tras "Ajustar mis datos" / "Ajustar musica" desde el
   // Resultado. Solo en memoria — semantica efimera de "estoy haciendo un
@@ -561,6 +579,7 @@ function WizardApp(): JSX.Element {
       ...(matchSignature !== undefined ? { matchSignature } : {}),
       ...(sourceType !== null ? { sourceType } : {}),
       ...(sessionPlan !== null ? { sessionPlan } : {}),
+      ...(aiProposal.stored !== null ? { aiProposal: aiProposal.stored } : {}),
     });
   }, [
     currentStep,
@@ -576,6 +595,7 @@ function WizardApp(): JSX.Element {
     matchSignature,
     sourceType,
     sessionPlan,
+    aiProposal.stored,
   ]);
 
   const handleNext = useCallback((): void => {
@@ -619,6 +639,7 @@ function WizardApp(): JSX.Element {
     track: GpxTrack | null,
   ): void => {
     recordSessionMatchedListUses(matchedListRef.current);
+    aiProposal.clearIfSectionsChange(segments);
     setRouteSegments(segments);
     setRouteMeta(meta);
     setGpxTrack(track);
@@ -676,6 +697,7 @@ function WizardApp(): JSX.Element {
       // NOTA: uploadedCsvs YA NO se limpia aqui — son persistentes en
       // cadenciaStore desde Fase E y deben sobrevivir a cambios de rama.
       recordSessionMatchedListUses(matchedListRef.current);
+      aiProposal.clear();
       setRouteSegments(null);
       setRouteMeta(null);
       setGpxTrack(null);
@@ -728,6 +750,7 @@ function WizardApp(): JSX.Element {
   // del usuario (peso, FC, etc.) — son los mismos para una segunda sesion.
   const handleResetWizard = (): void => {
     recordSessionMatchedListUses(matchedListRef.current);
+    aiProposal.clear();
     setRouteSegments(null);
     setRouteMeta(null);
     setGpxTrack(null);
@@ -810,6 +833,15 @@ function WizardApp(): JSX.Element {
           onCancel={() => setPendingTestSetup(null)}
         />
       )}
+      <ConfirmDialog
+        open={aiProposal.isConfirming}
+        title="Has cambiado canciones a mano"
+        message="Si continúas, crearemos una lista nueva y perderás esos cambios."
+        confirmLabel="Continuar"
+        cancelLabel="Conservar mi lista"
+        onConfirm={aiProposal.confirmPending}
+        onCancel={aiProposal.cancelPending}
+      />
       <div className="md:border-b md:border-gris-200 bg-gris-50/95 backdrop-blur-sm sticky top-0 z-30 md:static md:bg-gris-50 md:backdrop-blur-none border-b border-gris-200">
         <div className="mx-auto w-full max-w-4xl px-4 py-3 md:py-4">
           <Stepper
@@ -895,7 +927,10 @@ function WizardApp(): JSX.Element {
             segments={routeSegments}
             meta={routeMeta}
             tracks={livePool}
-            preferences={musicPreferences}
+            preferences={matchPreferences}
+            activeProposal={aiProposal.view}
+            onApplyProposal={aiProposal.apply}
+            onRemoveProposal={aiProposal.remove}
             sourceMode={musicSourceMode}
             onSourceModeChange={setMusicSourceMode}
             uploadedCsvs={uploadedCsvs}
@@ -927,7 +962,7 @@ function WizardApp(): JSX.Element {
               routeSegments={routeSegments}
               routeMeta={routeMeta}
               matched={matchedList}
-              preferences={musicPreferences}
+              preferences={matchPreferences}
               tracks={livePool}
               replacedIndices={replacedIndices}
               onReplacedIndicesChange={setReplacedIndices}

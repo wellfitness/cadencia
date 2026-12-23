@@ -146,6 +146,42 @@ describe('resolveProposal: artistas', () => {
   });
 });
 
+describe('resolveProposal: versiones con colaboradores', () => {
+  const pool = [
+    track('a', 'The Show Must Go On - Remastered 2011', 'Queen'),
+    track('b', 'The Show Must Go On - Live at The O2, London, UK / 04/07/2018', 'Queen;Adam Lambert'),
+  ];
+
+  it('un artista no aporta el mismo tema dos veces', () => {
+    const result = resolveProposal({ genres: [], songs: [], artists: ['Queen'] }, pool, sections);
+    expect([...result.priorityTracks.keys()]).toEqual(['a']);
+  });
+
+  it('ni repite uno ya elegido como canción o por otro artista', () => {
+    const result = resolveProposal(
+      {
+        genres: [],
+        songs: [{ title: 'The Show Must Go On', artist: 'Queen' }],
+        artists: ['Adam Lambert', 'Queen'],
+      },
+      pool,
+      sections,
+    );
+    expect([...result.priorityTracks.keys()]).toEqual(['a']);
+  });
+});
+
+describe('resolveProposal: artistas que faltan', () => {
+  it('los distingue de los que sí tienen canciones', () => {
+    const result = resolveProposal(
+      { genres: [], songs: [], artists: ['Queen', 'Nadie'] },
+      [track('a', 'Otra', 'Queen')],
+      sections,
+    );
+    expect(result.missingArtists).toEqual(['Nadie']);
+  });
+});
+
 describe('countFittingSongs', () => {
   it('cuenta las que encajan en cadencia en algún tramo, sin repetir', () => {
     const pool = [track('a', 'Jump', 'X'), track('b', 'Rápida', 'X', { tempoBpm: 250 })];

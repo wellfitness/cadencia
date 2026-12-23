@@ -2,7 +2,7 @@ import { passesCadenceFilter } from '../matching/candidates';
 import type { PriorityTracks, TimeWindow } from '../matching/types';
 import { getZoneCriteria } from '../matching/zoneCriteria';
 import type { ClassifiedSegment } from '../segmentation/types';
-import { cleanTitleForDedup, dedupKey, normalizeArtistsForDedup } from '../tracks/duplicates';
+import { cleanTitleForDedup, normalizeArtistsForDedup } from '../tracks/duplicates';
 import type { Track } from '../tracks/types';
 import type { SessionSection } from './brief';
 import type { MusicProposal } from './types';
@@ -12,6 +12,8 @@ export interface ResolvedProposal {
   priorityTracks: PriorityTracks;
   /** Por posición en `proposal.songs`. null = no está en el catálogo activo. */
   songUris: readonly (string | null)[];
+  /** Artistas propuestos sin ninguna canción en el catálogo activo. */
+  missingArtists: readonly string[];
 }
 
 /** Sin espacios, para que «U.S.A.» y «USA» o «AC/DC» y «ACDC» coincidan. */
@@ -94,7 +96,8 @@ export function resolveProposal(
   sections: readonly SessionSection[],
 ): ResolvedProposal {
   const priorityTracks = new Map<string, TimeWindow | null>();
-  const chosenKeys = new Set<string>();
+  // Todas las versiones de los temas ya elegidos, para no añadir otra.
+  const coveredUris = new Set<string>();
   const index = getPoolIndex(pool);
 
   const songUris = proposal.songs.map(({ title, artist, section }) => {
@@ -107,25 +110,27 @@ export function resolveProposal(
       ? { fromSec: target.startSec, toSec: target.startSec + target.durationSec }
       : null;
     priorityTracks.set(track.uri, priorityTracks.get(track.uri) ?? window);
-    for (const version of versions) chosenKeys.add(dedupKey(version));
+    for (const version of versions) coveredUris.add(version.uri);
     return track.uri;
   });
 
+  const missingArtists: string[] = [];
   for (const artist of proposal.artists) {
-    const versionsByKey = new Map<string, Track[]>();
-    for (const track of tracksByArtist(index, artistKeys(artist))) {
-      const key = dedupKey(track);
-      if (!chosenKeys.has(key)) addTo(versionsByKey, key, track);
-    }
-    for (const [key, versions] of versionsByKey) {
+    const byArtist = tracksByArtist(index, artistKeys(artist));
+    if (byArtist.size === 0) missingArtists.push(artist);
+    // Se agrupa por título y no por `dedupKey`, que incluye a los colaboradores
+    // y separaría un directo con un artista invitado.
+    const versionsByTitle = new Map<string, Track[]>();
+    for (const track of byArtist) addTo(versionsByTitle, titleKey(track.name), track);
+    for (const versions of versionsByTitle.values()) {
       const track = preferredVersion(versions);
-      if (track === undefined) continue;
-      chosenKeys.add(key);
+      if (track === undefined || versions.some(({ uri }) => coveredUris.has(uri))) continue;
       priorityTracks.set(track.uri, null);
+      for (const version of versions) coveredUris.add(version.uri);
     }
   }
 
-  return { priorityTracks, songUris };
+  return { priorityTracks, songUris, missingArtists };
 }
 
 /** Canciones propuestas cuya cadencia encaja en al menos un bloque de la sesión. */

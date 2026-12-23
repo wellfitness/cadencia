@@ -5,8 +5,10 @@ import {
   type MatchPreferences,
   type MatchedSegment,
 } from '@core/matching';
+import { buildSessionBrief, type MusicProposal } from '@core/proposal';
 import type { ClassifiedSegment, RouteMeta } from '@core/segmentation';
 import { getTopMacroGenres, parseTrackCsv, type Track } from '@core/tracks';
+import { AiProposalCard } from '@ui/components/AiProposalCard';
 import { BestEffortBanner } from '@ui/components/BestEffortBanner';
 import { Button } from '@ui/components/Button';
 import { Card } from '@ui/components/Card';
@@ -16,7 +18,9 @@ import { GenrePills } from '@ui/components/GenrePills';
 import { MaterialIcon } from '@ui/components/MaterialIcon';
 import { PlaylistPreviewRow } from '@ui/components/PlaylistPreviewRow';
 import { SpotifyConnectCard } from '@ui/components/SpotifyConnectCard';
+import type { ActiveProposalView, ProposalOutcome } from '@ui/hooks/useAiProposal';
 import { useGenreCoverage } from '@ui/hooks/useGenreCoverage';
+import { overridesPreferences } from '@ui/state/aiProposal';
 import type { UploadedCsv } from '@ui/state/uploadedCsv';
 import type { MusicSourceMode } from '@ui/state/wizardStorage';
 import { navigateInApp } from '@ui/utils/navigation';
@@ -25,17 +29,24 @@ import { WizardStep } from '@ui/components/WizardStep';
 import { WizardStepFooter } from '@ui/components/WizardStepFooter';
 import { WizardStepHeading } from '@ui/components/WizardStepHeading';
 
+/** Duracion media de una cancion, para estimar cuantas hacen falta. */
+const AVERAGE_SONG_SEC = 210;
+
 export interface MusicStepProps {
   segments: readonly ClassifiedSegment[];
   meta: RouteMeta;
   /** Catalogo activo combinado (predefinido + uploads del usuario) calculado en App. */
   tracks: readonly Track[];
   /**
-   * Preferencias musicales del usuario (generos preferidos + "todo con
-   * energia"). Read-only desde MusicStep — la edicion vive en
+   * Preferencias con las que se crea la lista: las guardadas por el usuario
+   * o, si hay propuesta de un asistente activa, las de esta. Read-only desde MusicStep — la edicion vive en
    * /preferencias para que sean ajustes persistentes.
    */
   preferences: MatchPreferences;
+  /** Propuesta de un asistente de IA aplicada a esta sesion, o null. */
+  activeProposal: ActiveProposalView | null;
+  onApplyProposal: (proposal: MusicProposal) => ProposalOutcome;
+  onRemoveProposal: () => void;
   /** Fuente del catalogo (mine / both). Controlada desde App. */
   sourceMode: MusicSourceMode;
   onSourceModeChange: (next: MusicSourceMode) => void;
@@ -72,6 +83,9 @@ export function MusicStep({
   meta,
   tracks,
   preferences,
+  activeProposal,
+  onApplyProposal,
+  onRemoveProposal,
   sourceMode,
   onSourceModeChange,
   uploadedCsvs,
@@ -111,6 +125,11 @@ export function MusicStep({
   // lista vacia hasta que el effect de App dispare. Es un caso fugaz.
   // Memoizado para no romper la igualdad referencial de los useMemo derivados.
   const list = useMemo<readonly MatchedSegment[]>(() => matched ?? [], [matched]);
+
+  // Unica informacion de la sesion que sale hacia el asistente de IA.
+  // Sin lista todavia (solo CSV propios y ninguno subido) se estima por duracion.
+  const songsNeeded = list.length || Math.ceil(meta.totalDurationSec / AVERAGE_SONG_SEC);
+  const brief = useMemo(() => buildSessionBrief(segments, songsNeeded), [segments, songsNeeded]);
 
   const handleCsvUpload = async (file: File): Promise<void> => {
     setUploadError(null);
@@ -297,9 +316,19 @@ export function MusicStep({
         )}
       </Card>
 
+      <AiProposalCard
+        brief={brief}
+        active={activeProposal}
+        onApply={onApplyProposal}
+        onRemove={onRemoveProposal}
+      />
+
       <SpotifyConnectCard />
 
-      <PreferencesSummary preferences={preferences} />
+      <PreferencesSummary
+        preferences={preferences}
+        fromProposal={activeProposal !== null && overridesPreferences(activeProposal.proposal)}
+      />
 
       {topGenres.length > 0 && (
         <Card title="Géneros disponibles para esta sesión" titleIcon="palette">
@@ -558,6 +587,8 @@ function FooterActions({ onBack, onNext, canGoNext }: FooterActionsProps): JSX.E
 
 interface PreferencesSummaryProps {
   preferences: MatchPreferences;
+  /** true si los generos o la energia vienen de la propuesta del asistente. */
+  fromProposal: boolean;
 }
 
 /**
@@ -566,11 +597,16 @@ interface PreferencesSummaryProps {
  * Catalogo de musica para que sean ajustes que perduran entre sesiones,
  * no algo que el usuario tenga que volver a marcar cada vez.
  */
-function PreferencesSummary({ preferences }: PreferencesSummaryProps): JSX.Element {
+function PreferencesSummary({ preferences, fromProposal }: PreferencesSummaryProps): JSX.Element {
   const hasGenres = preferences.preferredGenres.length > 0;
   return (
     <Card title="Tus preferencias" titleIcon="tune">
       <div className="text-sm text-gris-700 space-y-2">
+        {fromProposal && (
+          <p>
+            Ahora manda la propuesta de tu asistente. Tus preferencias guardadas no cambian.
+          </p>
+        )}
         {hasGenres ? (
           <p>
             <strong>Géneros preferidos:</strong>{' '}
