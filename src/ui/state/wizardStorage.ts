@@ -1,5 +1,6 @@
 import type { MatchPreferences, MatchedSegment } from '@core/matching';
 import type { ClassifiedSegment, EditableSessionPlan, RouteMeta } from '@core/segmentation';
+import { parseStoredProposal, type StoredProposal } from './aiProposal';
 
 /**
  * Persistencia del state del wizard en sessionStorage. Necesaria porque el
@@ -77,6 +78,8 @@ export interface WizardState {
    * suba el GPX.
    */
   plannedRouteContext?: PlannedRouteContext;
+  /** Propuesta musical del asistente de IA. Efímera, solo de esta sesión. */
+  aiProposal?: StoredProposal;
 }
 
 // v2: ampliacion del schema con activeTemplateId, musicSourceMode, replacedIndices,
@@ -106,7 +109,11 @@ export function loadWizardState(): WizardState | null {
       sessionStorage.removeItem(STORAGE_KEY);
       return null;
     }
-    return parsed;
+    if (parsed.aiProposal === undefined) return parsed;
+    // La propuesta es prescindible: si está dañada se descarta solo ella.
+    const { aiProposal, ...rest } = parsed;
+    const validProposal = parseStoredProposal(aiProposal);
+    return validProposal === null ? rest : { ...rest, aiProposal: validProposal };
   } catch {
     // JSON inválido (ej. escritura incompleta por cierre abrupto):
     // limpiar también para que el próximo arranque parta de cero limpio.
