@@ -20,6 +20,7 @@ import { PlaylistPreviewRow } from '@ui/components/PlaylistPreviewRow';
 import { SpotifyConnectCard } from '@ui/components/SpotifyConnectCard';
 import type { ActiveProposalView, ProposalOutcome } from '@ui/hooks/useAiProposal';
 import { useGenreCoverage } from '@ui/hooks/useGenreCoverage';
+import { useWebMcpTools } from '@ui/hooks/useWebMcpTools';
 import { overridesPreferences } from '@ui/state/aiProposal';
 import type { UploadedCsv } from '@ui/state/uploadedCsv';
 import type { MusicSourceMode } from '@ui/state/wizardStorage';
@@ -130,6 +131,8 @@ export function MusicStep({
   // Sin lista todavia (solo CSV propios y ninguno subido) se estima por duracion.
   const songsNeeded = list.length || Math.ceil(meta.totalDurationSec / AVERAGE_SONG_SEC);
   const brief = useMemo(() => buildSessionBrief(segments, songsNeeded), [segments, songsNeeded]);
+  // Si el navegador tiene asistente, puede leer el resumen y proponer sin copiar y pegar.
+  useWebMcpTools({ brief, onApply: onApplyProposal });
 
   const handleCsvUpload = async (file: File): Promise<void> => {
     setUploadError(null);
