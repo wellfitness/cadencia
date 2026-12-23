@@ -72,37 +72,80 @@
 
     <title>Cadencia — disfruta del cardio a tu ritmo</title>
 
-    <!-- Structured data: WebApplication -->
+    <!--
+      Datos estructurados. Van en el HTML inicial porque muchos agentes no
+      ejecutan JavaScript. Las preguntas frecuentes (FAQPage) las añade
+      vite.config.ts desde src/ui/content/landingFaq.ts.
+    -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "Cadencia",
-        "alternateName": "Cadencia — disfruta del cardio a tu ritmo",
-        "description": "Música de Spotify sincronizada con la intensidad de tu cardio, para corredores y ciclistas. Outdoor desde un GPX o indoor desde sesiones por bloques.",
-        "url": "https://cadencia.movimientofuncional.app/",
-        "applicationCategory": "HealthApplication",
-        "applicationSubCategory": "Fitness",
-        "operatingSystem": "Web",
-        "browserRequirements": "Requires JavaScript and a modern browser (Chrome, Safari, Firefox, Edge).",
-        "inLanguage": "es",
-        "isAccessibleForFree": true,
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "EUR"
-        },
-        "creator": {
-          "@type": "Person",
-          "name": "Elena Cruces",
-          "url": "https://movimientofuncional.app/"
-        },
-        "publisher": {
-          "@type": "Organization",
-          "name": "Movimiento Funcional",
-          "url": "https://movimientofuncional.app/"
-        },
-        "license": "https://polyformproject.org/licenses/noncommercial/1.0.0"
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "@id": "https://cadencia.movimientofuncional.app/#app",
+            "name": "Cadencia",
+            "alternateName": "Cadencia — disfruta del cardio a tu ritmo",
+            "description": "Música de Spotify sincronizada con la intensidad de tu cardio, para corredores y ciclistas. Outdoor desde un GPX o indoor desde sesiones por bloques.",
+            "url": "https://cadencia.movimientofuncional.app/",
+            "applicationCategory": "HealthApplication",
+            "applicationSubCategory": "Fitness",
+            "operatingSystem": "Web",
+            "browserRequirements": "Requires JavaScript and a modern browser (Chrome, Safari, Firefox, Edge).",
+            "inLanguage": "es",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "EUR"
+            },
+            "creator": {
+              "@id": "https://cadencia.movimientofuncional.app/#elena-cruces"
+            },
+            "publisher": {
+              "@id": "https://cadencia.movimientofuncional.app/#organization"
+            },
+            "license": "https://polyformproject.org/licenses/noncommercial/1.0.0",
+            "sameAs": "https://github.com/wellfitness/cadencia"
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://cadencia.movimientofuncional.app/#organization",
+            "name": "Movimiento Funcional",
+            "url": "https://movimientofuncional.app/",
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "contactType": "customer support",
+              "url": "https://t.me/movimientofuncional",
+              "availableLanguage": "es"
+            },
+            "sameAs": [
+              "https://t.me/movimientofuncional",
+              "https://youtube.com/@movimientofuncional",
+              "https://www.instagram.com/movimientofuncional.es/"
+            ]
+          },
+          {
+            "@type": "Person",
+            "@id": "https://cadencia.movimientofuncional.app/#elena-cruces",
+            "name": "Elena Cruces",
+            "url": "https://movimientofuncional.app/",
+            "worksFor": {
+              "@id": "https://cadencia.movimientofuncional.app/#organization"
+            },
+            "sameAs": "https://www.linkedin.com/in/elena-cruces-movimientofuncional-net/"
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://cadencia.movimientofuncional.app/#website",
+            "name": "Cadencia",
+            "url": "https://cadencia.movimientofuncional.app/",
+            "inLanguage": "es",
+            "publisher": {
+              "@id": "https://cadencia.movimientofuncional.app/#organization"
+            }
+          }
+        ]
       }
     </script>
 
@@ -111,6 +154,33 @@
   </head>
   <body class="bg-white text-gris-800 antialiased">
     <div id="root"></div>
+    <!-- Versión de texto de la portada para quien no ejecuta JavaScript. -->
+    <noscript>
+      <main class="mx-auto max-w-3xl px-4 py-12 space-y-4">
+        <h1 class="font-display text-3xl">
+          Cadencia: música de Spotify sincronizada con tu salida en bici o tu carrera a pie, al aire libre desde GPX o en interior desde sesiones por bloques
+        </h1>
+        <p>Cadencia necesita JavaScript para funcionar. Actívalo en tu navegador para crear tu sesión.</p>
+        <h2 class="font-display text-2xl">Cómo funciona</h2>
+        <ol class="list-decimal pl-5 space-y-2">
+          <li>
+            <strong>Tus datos.</strong> Tu frecuencia cardíaca máxima, la que mide tu pulsómetro o la que estimamos por edad y sexo. Con eso calculamos tus zonas reales.
+          </li>
+          <li>
+            <strong>Tu plan.</strong> Sube el GPX de tu ruta o tu carrera, o monta tu sesión en casa partiendo de una plantilla.
+          </li>
+          <li>
+            <strong>Tu música.</strong> Te montamos la lista de Spotify para que cada canción acompañe al esfuerzo que toca en cada tramo.
+          </li>
+        </ol>
+        <p>Es gratis. Necesitas Spotify Premium para crear la lista y reproducirla.</p>
+        <ul class="space-y-2">
+          <li><a class="underline" href="/about-contact.html">Sobre Cadencia y contacto</a></li>
+          <li><a class="underline" href="/terms.html">Términos de uso</a></li>
+          <li><a class="underline" href="/privacy.html">Política de privacidad</a></li>
+        </ul>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

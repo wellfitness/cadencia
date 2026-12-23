@@ -2,10 +2,23 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'node:path';
+import { APP_ROUTES_PATTERN } from './src/ui/appRoutes';
+import { FAQ_ITEMS, buildFaqJsonLd, serializeJsonLd } from './src/ui/content/landingFaq';
 
 export default defineConfig({
   plugins: [
     react(),
+    {
+      name: 'cadencia:faq-json-ld',
+      transformIndexHtml: () => [
+        {
+          tag: 'script',
+          attrs: { type: 'application/ld+json' },
+          children: serializeJsonLd(buildFaqJsonLd(FAQ_ITEMS)),
+          injectTo: 'head',
+        },
+      ],
+    },
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {
@@ -14,6 +27,10 @@ export default defineConfig({
         // 5 MiB para que el SW lo precachee igualmente — sin esto la PWA no
         // funcionaria offline tras la primera carga.
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        // Solo las rutas de la app caen en index.html. Sin esto, quien la tiene
+        // instalada veria la portada en llms.txt, sitemap.xml o cualquier
+        // direccion inexistente, en vez de lo que responde el servidor.
+        navigateFallbackAllowlist: [APP_ROUTES_PATTERN],
       },
       includeAssets: [
         'favicon-16x16.png',

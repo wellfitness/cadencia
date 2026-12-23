@@ -580,6 +580,16 @@ Pasos:
 
 ---
 
+## Rutas, 404 y contenido para agentes
+
+- **Rutas**: `public/.htaccess` solo entrega `index.html` en las rutas de la app y responde un 404 real (`public/404.html`) en el resto. Una ruta nueva se añade en `src/ui/appRoutes.ts` y en `.htaccess`. `appRoutes.test.ts` falla si se olvida una de las dos.
+- **HTML inicial**: `index.html` incluye los datos estructurados y una versión de texto en `<noscript>`, porque muchos agentes no ejecutan JavaScript. Las preguntas frecuentes salen de `src/ui/content/landingFaq.ts` y las inyecta `vite.config.ts`.
+- **Markdown**: con `Accept: text/markdown`, el servidor entrega `public/index.md` en la portada. `public/llms.txt` es el índice y se anuncia en la cabecera `Link`.
+- **Uso del contenido**: `robots.txt` declara `search=yes, ai-input=yes, ai-train=no`. Es una declaración, no un bloqueo.
+- **Tarjeta MCP**: no se publica, porque no hay servidor MCP. La propuesta musical usa WebMCP en la página.
+
+---
+
 ## Calendario de planificación
 
 `/calendario` permite al usuario programar entrenamientos futuros sin salir de Cadencia. La entrada del calendario es un `PlannedEvent` (en [src/core/calendar/types.ts](../src/core/calendar/types.ts)) y NO contiene el plan en sí — solo la metadata para localizarlo o describirlo. Esta separación entre «evento del calendario» y «contenido del entrenamiento» mantiene `plannedEvents` ligero (~200 bytes/entrada) aunque haya cientos de entradas a lo largo de los años.

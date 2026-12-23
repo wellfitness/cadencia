@@ -1,0 +1,28 @@
+# Cadencia
+
+> Música de Spotify sincronizada con la intensidad de tu cardio, para corredores y ciclistas. Outdoor desde un GPX o indoor desde sesiones por bloques.
+
+Es gratis, corre en el navegador y necesita Spotify Premium para crear la lista y reproducirla. La hace Elena Cruces, desde [Movimiento Funcional](https://movimientofuncional.app/). La app necesita JavaScript.
+
+## Páginas principales
+
+- [Portada en Markdown](https://cadencia.movimientofuncional.app/index.md): cómo funciona y preguntas frecuentes, en texto.
+- [Cadencia](https://cadencia.movimientofuncional.app/): la aplicación.
+- [Sobre Cadencia y contacto](https://cadencia.movimientofuncional.app/about-contact.html): qué es, quién está detrás y cómo escribirnos.
+- [Términos de uso](https://cadencia.movimientofuncional.app/terms.html): condiciones de la app.
+- [Política de privacidad](https://cadencia.movimientofuncional.app/privacy.html): qué datos se manejan y dónde se guardan.
+- [Código fuente](https://github.com/wellfitness/cadencia): repositorio público, de uso no comercial.
+
+## Ayuda
+
+- [Cómo construir una sesión indoor (ciclismo)](https://cadencia.movimientofuncional.app/ayuda/sesion-indoor): Estructura típica de una sesión de rodillo o spinning, fases y cómo usar el constructor de bloques.
+- [Plantillas de ciclismo y cuándo usarlas](https://cadencia.movimientofuncional.app/ayuda/plantillas): Las 8 plantillas de ciclo indoor, qué objetivo trabaja cada una y cuándo elegirla.
+- [Cómo construir una sesión de running](https://cadencia.movimientofuncional.app/ayuda/sesion-running): Estructura de una sesión en pista o tapiz, fases y cómo usar el constructor de bloques en running.
+- [Plantillas de running y cuándo usarlas](https://cadencia.movimientofuncional.app/ayuda/plantillas-running): Las 6 plantillas de running (Yasso 800s, Daniels, Threshold Cruise, HIIT 30-30…), qué trabaja cada una y cuándo elegirla.
+- [Cómo trabaja Cadencia tu GPX de carrera](https://cadencia.movimientofuncional.app/ayuda/gpx-running): Cómo deriva la app la zona de cada tramo desde la pendiente del terreno (polinomio metabólico de Minetti).
+- [Tests fisiológicos guiados](https://cadencia.movimientofuncional.app/ayuda/tests-fisiologicos): Los 6 tests de campo de Cadencia (rampa, MAP-5min, 3MT en bici; Daniels, 5min, 30-15 IFT en run): protocolo, fórmulas y cuándo elegir cada uno.
+- [Zonas de entrenamiento (Z1-Z6)](https://cadencia.movimientofuncional.app/ayuda/zonas): Tabla maestra de zonas con %FTP (ciclismo), %FCmáx (universal), RPE y el color asociado en la app.
+- [Prescripción de intervalos](https://cadencia.movimientofuncional.app/ayuda/intervalos): TMM, TTA, recuperación y objetivo fisiológico por zona. Aplicable a ciclismo y running.
+- [Cómo se elige la música de cada bloque](https://cadencia.movimientofuncional.app/ayuda/musica): Coincidencia de cadencia 1:1 y 2:1, energía y valencia ideales, y qué cambia entre ciclismo y running.
+- [Spotify y preguntas frecuentes](https://cadencia.movimientofuncional.app/ayuda/spotify): OAuth PKCE, errores comunes y tracks no encontrados.
+- [Mis preferencias, calendario y sincronización](https://cadencia.movimientofuncional.app/ayuda/sincronizar-drive): Qué guarda Cadencia de ti, dónde lo edita, cómo planificar tus entrenamientos y cómo llevar todo entre dispositivos con Google Drive.

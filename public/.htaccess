@@ -1,17 +1,30 @@
-# Fallback a index.html para SPA routing
-# La app maneja /callback (Spotify OAuth) en JavaScript. Sin este fallback,
-# Apache devolveria 404 al refrescar en /callback o entrar directamente.
+# Rutas de la SPA
+# La app decide que mostrar en JavaScript, asi que sus rutas (tambien /callback,
+# la vuelta de Spotify) reciben index.html. El resto responde un 404 real.
+# Al anyadir una ruta a la app hay que ponerla aqui y en src/ui/appRoutes.ts.
+ErrorDocument 404 /404.html
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
+
+  # Portada en Markdown para los agentes que la piden asi
+  RewriteCond %{HTTP_ACCEPT} text/markdown [NC]
+  RewriteRule ^(index\.html)?$ /index.md [L]
 
   # Si la URL es un fichero o directorio real, servirlo directamente
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteRule ^ - [L]
 
-  # Cualquier otra cosa: servir index.html (la SPA decide que mostrar)
-  RewriteRule . /index.html [L]
+  RewriteRule ^(callback|tv|catalogo|preferencias|cuenta|calendario)/?$ /index.html [L]
+  RewriteRule ^ayuda(/(sesion-indoor|plantillas|sesion-running|plantillas-running|gpx-running|tests-fisiologicos|zonas|intervalos|musica|spotify|sincronizar-drive))?/?$ /index.html [L]
+</IfModule>
+
+# Textos para agentes (llms.txt e index.md) con sus tildes
+<IfModule mod_mime.c>
+  AddType text/markdown .md
+  AddCharset utf-8 .md .txt
 </IfModule>
 
 # Compresion gzip / brotli para assets de texto (Hostinger soporta ambos)
@@ -27,6 +40,15 @@
   # index.html y manifest no se cachean (hay que recargar para nuevas versiones)
   <FilesMatch "\.(html|webmanifest)$">
     Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+  # La portada cambia segun la cabecera Accept (HTML o Markdown). La version
+  # Markdown no se guarda en ninguna cache para que no llegue a un navegador.
+  <FilesMatch "^index\.(html|md)$">
+    Header append Vary Accept
+    Header set Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\""
+  </FilesMatch>
+  <FilesMatch "\.md$">
+    Header set Cache-Control "no-store"
   </FilesMatch>
   # Los archivos del service worker no llevan hash: si se cachean, quien tenga la
   # app instalada no recibe las versiones nuevas. Va despues de la regla de .js

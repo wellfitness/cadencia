@@ -230,6 +230,12 @@ export function SiteFooter(): JSX.Element {
 
           <h4 className="text-white text-base font-semibold mt-4 mb-2">Legal</h4>
           <a
+            href="/about-contact.html"
+            className="block text-sm text-gris-300 py-2.5 hover:text-turquesa-400 transition-colors"
+          >
+            Sobre Cadencia y contacto
+          </a>
+          <a
             href="/terms.html"
             className="block text-sm text-gris-300 py-2.5 hover:text-turquesa-400 transition-colors"
           >
