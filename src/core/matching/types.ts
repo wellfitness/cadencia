@@ -128,7 +128,11 @@ export interface TimeWindow {
 }
 
 /**
- * Canciones que deben ir antes que el resto, por URI. El valor es el intervalo
- * para el que se reservan, o null si pueden sonar en cualquier momento.
+ * Prioridad de una canción: el intervalo para el que se reserva, null si puede
+ * sonar en cualquier momento, o 'secondary' si solo completa la lista cuando no
+ * encaja ninguna de las anteriores.
  */
-export type PriorityTracks = ReadonlyMap<string, TimeWindow | null>;
+export type TrackPriority = TimeWindow | null | 'secondary';
+
+/** Canciones que deben ir antes que el resto del catálogo, por URI. */
+export type PriorityTracks = ReadonlyMap<string, TrackPriority>;

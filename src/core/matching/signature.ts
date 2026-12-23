@@ -34,7 +34,10 @@ function fnv1aUpdate(hash: number, str: string): number {
 function priorityPart(priorityTracks: PriorityTracks | undefined): string {
   if (priorityTracks === undefined || priorityTracks.size === 0) return '';
   const entries = [...priorityTracks]
-    .map(([uri, window]) => (window ? `${uri}@${window.fromSec}-${window.toSec}` : uri))
+    .map(([uri, window]) => {
+      if (window === null) return uri;
+      return window === 'secondary' ? `${uri}@${window}` : `${uri}@${window.fromSec}-${window.toSec}`;
+    })
     .sort();
   return `#prio:${entries.join(',')}`;
 }

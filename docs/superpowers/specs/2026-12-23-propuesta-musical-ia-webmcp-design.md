@@ -156,7 +156,7 @@ La descripción de `propose_music` recoge las mismas indicaciones en versión br
 `resolveProposal(proposal, pool)` trabaja sobre `livePool`, por lo que ya respeta la fuente elegida, las canciones descartadas y las excluidas.
 
 - **Canción:** coincide el título normalizado y al menos un artista. Se reutiliza la normalización de `duplicates.ts` y se compara sin espacios, para que «U.S.A.» y «USA» coincidan.
-- **Artista:** entran todas sus canciones del catálogo activo.
+- **Artista:** entran todas sus canciones del catálogo activo, por detrás de las canciones concretas.
 - **Versiones repetidas:** se elige una sola por canción, primero la de listas propias y después la primera del catálogo. Así no suena dos veces el mismo tema con distinta URI.
 - **Resultado:** URIs prioritarias y posiciones de las canciones no encontradas.
 
@@ -164,15 +164,16 @@ La descripción de `propose_music` recoge las mismas indicaciones en versión br
 
 ## 7. Cambio en el motor
 
-`MatchOptions` recibe `priorityTracks?: ReadonlyMap<string, TimeWindow | null>`. La clave es la URI. El valor es el intervalo en segundos del tramo reservado, o `null` si puede sonar en cualquiera.
+`MatchOptions` recibe `priorityTracks?: ReadonlyMap<string, TimeWindow | null | 'secondary'>`. La clave es la URI. El valor es el intervalo en segundos del tramo reservado, `null` si puede sonar en cualquiera, o `'secondary'` si procede de un artista propuesto.
 
 La primera regla de `chooseTrack` mira solo canciones sin usar que encajan en cadencia, en este orden:
 
 1. Las reservadas para el tramo en el que empieza la canción.
 2. Las propuestas sin tramo y las reservadas cuyo tramo ya pasó sin que sonaran.
-3. Todas las demás, como ahora.
+3. Las de los artistas propuestos.
+4. Todas las demás, como ahora.
 
-Una canción reservada para más adelante no se adelanta por ser prioritaria, y tampoco entra en el tercer grupo mientras su tramo no haya pasado, salvo que no quede otra que encaje en cadencia.
+Una canción reservada para más adelante no se adelanta por ser prioritaria, y tampoco entra en los grupos siguientes mientras su tramo no haya pasado, salvo que no quede otra que encaje en cadencia.
 
 Consecuencias:
 
@@ -267,6 +268,7 @@ Elena aprobó el diseño con estas opciones por defecto.
 1. **Exclusiones como «nada de reguetón».** El motor no sabe excluir géneros o artistas, solo priorizar. Por defecto quedan fuera de esta versión. La IA no propondrá esas canciones, pero podrían aparecer al completar la lista. La tarjeta lo avisará.
 2. **Registro en la prueba de Chrome.** Activaría las herramientas para visitantes de Chrome, pero no hay confirmación de que Gemini o Claude las usen allí. Por defecto no se registra. No afecta a copiar y pegar. La documentación de ChatGPT no menciona que haga falta, aunque queda por comprobar en la prueba manual.
 3. **Artículo en Ayuda.** Por defecto no se añade, porque la tarjeta se explica sola.
+4. **Canciones antes que artistas.** Decisión de Elena tras probar la función. Con la misma prioridad, un artista con muchas canciones llenaba la lista y dejaba fuera las pedidas expresamente.
 
 ## 14. A criterio de quien lo construya
 

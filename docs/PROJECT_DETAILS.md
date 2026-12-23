@@ -285,8 +285,9 @@ Para cada segmento `(zona, profile, duración)`:
 
 1. Reservadas para el momento en el que empieza la canción.
 2. Propuestas sin reserva, o cuya reserva ya pasó sin que sonaran.
-3. El resto del catálogo.
-4. Reservadas para más adelante, solo si no queda otra opción.
+3. Canciones de los artistas propuestos, para que completen la lista sin quitar sitio a las canciones concretas.
+4. El resto del catálogo.
+5. Reservadas para más adelante, solo si no queda otra opción.
 
 La cadencia sigue siendo excluyente y la regla de cero repeticiones no cambia. Dentro del grupo elegido se aplican la rotación entre listas y la semilla. La reserva es una preferencia, porque en una ruta GPX una canción larga puede cubrir entero un tramo corto. Sin `priorityTracks`, el resultado y `computeMatchSignature` son idénticos a los de siempre.
 

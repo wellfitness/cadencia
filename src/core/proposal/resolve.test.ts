@@ -139,8 +139,8 @@ describe('resolveProposal: artistas', () => {
     );
     expect([...result.priorityTracks]).toEqual([
       ['a', { fromSec: 60, toSec: 120 }],
-      ['c', null],
-      ['d', null],
+      ['c', 'secondary'],
+      ['d', 'secondary'],
     ]);
     expect(result.songUris).toEqual(['a']);
   });

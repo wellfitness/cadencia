@@ -4,7 +4,7 @@ import type { Track } from '../tracks/types';
 import { matchTracksToSegments, type CrossZoneMode } from './match';
 import { filterByPriority } from './priority';
 import { computeMatchSignature } from './signature';
-import { EMPTY_PREFERENCES, type PriorityTracks, type TimeWindow } from './types';
+import { EMPTY_PREFERENCES, type PriorityTracks, type TrackPriority } from './types';
 
 function track(uri: string, overrides: Partial<Track> = {}): Track {
   return {
@@ -43,7 +43,7 @@ function segments(count: number): ClassifiedSegment[] {
 /** Encaja en cadencia pero puntúa peor que cualquier canción por defecto. */
 const weak = (uri: string): Track => track(uri, { energy: 0, valence: 0, tempoBpm: 81 });
 
-const priority = (...entries: [string, TimeWindow | null][]): PriorityTracks => new Map(entries);
+const priority = (...entries: [string, TrackPriority][]): PriorityTracks => new Map(entries);
 
 const MODES: readonly CrossZoneMode[] = ['overlap', 'discrete'];
 const uris = (list: readonly { track: Track | null }[]): (string | undefined)[] =>
@@ -69,6 +69,13 @@ describe('filterByPriority', () => {
     const reserved = priority(['a', { fromSec: 60, toSec: 120 }]);
     expect(names(reserved, 0)).toEqual(['b', 'c', 'd']);
     expect(names(reserved, 0, all.slice(0, 1))).toEqual(['a']);
+  });
+
+  it('las secundarias van tras las propuestas y antes que el resto', () => {
+    const mixed = priority(['a', { fromSec: 60, toSec: 120 }], ['b', null], ['c', 'secondary']);
+    expect(names(mixed, 60)).toEqual(['a']);
+    expect(names(mixed, 0)).toEqual(['b']);
+    expect(names(mixed, 0, all.filter(({ track: t }) => t.uri !== 'b'))).toEqual(['c']);
   });
 
   it('sin prioridades devuelve la misma lista', () => {
@@ -115,6 +122,23 @@ describe('matchTracksToSegments con prioridad', () => {
         priorityTracks: priority(['p', null]),
       });
       expect(uris(result)).toEqual(['p']);
+    });
+
+    it('las secundarias mejor puntuadas no dejan fuera a las propuestas', () => {
+      const result = matchTracksToSegments(
+        segments(4),
+        [...normal, weak('p1'), weak('p2')],
+        { ...EMPTY_PREFERENCES, seed: 42 },
+        {
+          crossZoneMode,
+          priorityTracks: priority(
+            ...normal.slice(0, 10).map((t): [string, TrackPriority] => [t.uri, 'secondary']),
+            ['p1', null],
+            ['p2', null],
+          ),
+        },
+      );
+      expect(uris(result).slice(0, 2).sort()).toEqual(['p1', 'p2']);
     });
 
     it('no repite canciones y es reproducible', () => {
@@ -170,6 +194,7 @@ describe('computeMatchSignature con prioridad', () => {
     expect(sign(priority(['a', null]))).not.toBe(sign());
     expect(sign(priority(['a', null]))).not.toBe(sign(priority(['b', null])));
     expect(sign(priority(['a', null]))).not.toBe(sign(priority(['a', w])));
+    expect(sign(priority(['a', null]))).not.toBe(sign(priority(['a', 'secondary'])));
     expect(sign(priority(['a', w], ['b', null]))).toBe(sign(priority(['b', null], ['a', w])));
   });
 });

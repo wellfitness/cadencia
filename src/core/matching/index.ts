@@ -4,6 +4,7 @@ export type {
   MatchQuality,
   PriorityTracks,
   TimeWindow,
+  TrackPriority,
   ZoneMusicCriteria,
 } from './types';
 export { EMPTY_PREFERENCES, hasMusicPreferenceData, stripMusicPreferencesSeed } from './types';

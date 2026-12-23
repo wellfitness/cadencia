@@ -1,5 +1,5 @@
 import { passesCadenceFilter } from '../matching/candidates';
-import type { PriorityTracks, TimeWindow } from '../matching/types';
+import type { PriorityTracks, TrackPriority } from '../matching/types';
 import { getZoneCriteria } from '../matching/zoneCriteria';
 import type { ClassifiedSegment } from '../segmentation/types';
 import { cleanTitleForDedup, normalizeArtistsForDedup } from '../tracks/duplicates';
@@ -8,7 +8,7 @@ import type { SessionSection } from './brief';
 import type { MusicProposal } from './types';
 
 export interface ResolvedProposal {
-  /** Canciones del catálogo activo que deben ir primero. */
+  /** Canciones del catálogo activo que deben ir primero. Las de artistas, como secundarias. */
   priorityTracks: PriorityTracks;
   /** Por posición en `proposal.songs`. null = no está en el catálogo activo. */
   songUris: readonly (string | null)[];
@@ -95,7 +95,7 @@ export function resolveProposal(
   pool: readonly Track[],
   sections: readonly SessionSection[],
 ): ResolvedProposal {
-  const priorityTracks = new Map<string, TimeWindow | null>();
+  const priorityTracks = new Map<string, TrackPriority>();
   // Todas las versiones de los temas ya elegidos, para no añadir otra.
   const coveredUris = new Set<string>();
   const index = getPoolIndex(pool);
@@ -125,7 +125,7 @@ export function resolveProposal(
     for (const versions of versionsByTitle.values()) {
       const track = preferredVersion(versions);
       if (track === undefined || versions.some(({ uri }) => coveredUris.has(uri))) continue;
-      priorityTracks.set(track.uri, null);
+      priorityTracks.set(track.uri, 'secondary');
       for (const version of versions) coveredUris.add(version.uri);
     }
   }
