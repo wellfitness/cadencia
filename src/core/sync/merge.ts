@@ -55,7 +55,7 @@ export function deepEqual(a: unknown, b: unknown): boolean {
     if (a.length !== b.length) return false;
     return a.every((item, i) => deepEqual(item, b[i]));
   }
-  const keysA = Object.keys(a as Record<string, unknown>).sort();
+  const keysA = Object.keys(a).sort();
   const keysB = Object.keys(b as Record<string, unknown>).sort();
   if (keysA.length !== keysB.length) return false;
   if (!keysA.every((k, i) => k === keysB[i])) return false;
@@ -134,11 +134,11 @@ function applyAntiVacuousRule<K extends 'userInputs' | 'musicPreferences'>(
   const winnerMeta = merged._sectionMeta[section];
 
   if (loser === null || loser === undefined) return;
-  if (!hasData(loser as NonNullable<SyncedData[K]>)) return;
+  if (!hasData(loser)) return;
 
-  if (winner !== null && !hasData(winner as NonNullable<SyncedData[K]>)) {
+  if (winner !== null && !hasData(winner)) {
     // Inversion: el vacuo "gano" el LWW pero pierde por contenido.
-    merged[section] = loser as SyncedData[K] as never;
+    merged[section] = loser;
     if (loserMeta) merged._sectionMeta[section] = loserMeta;
     conflicts.push({
       section,

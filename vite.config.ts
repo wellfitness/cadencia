@@ -124,9 +124,14 @@ export default defineConfig({
         // usuario llega al paso Ruta o al ResultStep (charts de elevacion y
         // de zona). React en su propio chunk para que se cachee a parte y
         // sobreviva a re-deploys de la app.
-        manualChunks: {
-          'react-vendor': ['react', 'react-dom'],
-          recharts: ['recharts'],
+        // En forma de funcion y no de objeto: con el objeto, Rollup mete React
+        // en el chunk de Recharts y deja 'react-vendor' vacio.
+        manualChunks: (id) => {
+          if (/[\\/]node_modules[\\/](?:react|react-dom|scheduler)[\\/]/.test(id)) {
+            return 'react-vendor';
+          }
+          if (/[\\/]node_modules[\\/]recharts[\\/]/.test(id)) return 'recharts';
+          return undefined;
         },
       },
     },

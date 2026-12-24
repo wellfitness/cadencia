@@ -123,7 +123,7 @@ export function updatePlannedEvent(id: string, patch: UpdateInput): PlannedEvent
   if (current.deletedAt) return null;
 
   const now = new Date().toISOString();
-  const updated: PlannedEvent = { ...current, ...patch, updatedAt: now } as PlannedEvent;
+  const updated: PlannedEvent = { ...current, ...patch, updatedAt: now };
 
   data.plannedEvents = [
     ...data.plannedEvents.slice(0, idx),

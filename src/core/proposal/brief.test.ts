@@ -76,8 +76,8 @@ describe('buildSessionSections', () => {
   });
 
   it('al unir, el tramo corto adopta la zona que más tiempo ocupa', () => {
-    const parts = Array.from({ length: 25 }, (_, i) => ({
-      zone: (i % 2 === 0 ? 2 : 3) as HeartRateZone,
+    const parts = Array.from({ length: 25 }, (_, i): Partial<ClassifiedSegment> => ({
+      zone: i % 2 === 0 ? 2 : 3,
       durationSec: i === 10 ? 20 : 120,
     }));
     const sections = buildSessionSections(chain(parts));
