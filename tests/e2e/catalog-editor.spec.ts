@@ -119,8 +119,10 @@ test.describe('Cadencia - editor del catalogo nativo', () => {
     }
   });
 
-  test('boton Exportar se deshabilita si no hay nada marcado', async ({ page }) => {
+  test('boton Exportar se deshabilita si no hay nada marcado', async ({ page, isMobile }) => {
     await gotoCatalog(page);
+    // En movil las acciones en bloque estan plegadas.
+    if (isMobile) await page.getByRole('button', { name: /más filtros y acciones/i }).click();
     // "Desmarcar −N" actua sobre las visibles: sin filtro, todo el catalogo.
     await page.getByRole('button', { name: /desmarcar −\d+/i }).click();
 
