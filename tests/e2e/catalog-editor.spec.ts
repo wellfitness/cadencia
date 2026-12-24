@@ -1,30 +1,40 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect as baseExpect, type Locator, type Page } from '@playwright/test';
 
 /**
  * E2E del editor del catalogo nativo (`/catalogo`).
  *
  * El editor es independiente del wizard: NO requiere haber rellenado datos,
  * subido GPX ni nada. Por eso los tests entran directos a la URL.
+ *
+ * La pagina pinta de golpe todas las filas del catalogo (unas 10.000), asi que
+ * tarda varios segundos en aparecer y en responder a cada cambio. De ahi los
+ * margenes amplios.
  */
+
+const expect = baseExpect.configure({ timeout: 30_000 });
 
 async function gotoCatalog(page: Page): Promise<void> {
   await page.goto('/catalogo');
   // Esperar a que cargue el header del editor.
   await expect(
-    page.getByRole('heading', { name: /personalizar cat[aá]logo nativo/i, level: 1 }),
+    page.getByRole('heading', { name: /personalizar cat[aá]logo/i, level: 1 }),
   ).toBeVisible();
 }
 
+/** Bloque de progreso: "X de Y marcadas" y, si hay filtros, "Z visibles". */
+function progressBlock(page: Page): Locator {
+  return page.locator('[aria-live="polite"]').filter({ hasText: /\d+ de \d+ marcadas/i });
+}
+
 test.describe('Cadencia - editor del catalogo nativo', () => {
+  test.describe.configure({ timeout: 90_000 });
+
   test('carga la pagina con el catalogo entero marcado por defecto', async ({ page }) => {
     await gotoCatalog(page);
 
-    // El contador del header debe mostrar "X de Y canciones marcadas" con
-    // X === Y (todas marcadas).
-    const counter = page
-      .locator('p[aria-live="polite"]')
-      .filter({ hasText: /canciones marcadas/i })
-      .first();
+    // El contador del header debe mostrar "X de Y marcadas" con X === Y
+    // (todas marcadas).
+    const counter = progressBlock(page);
     await expect(counter).toBeVisible();
     const text = (await counter.textContent()) ?? '';
     const match = text.match(/(\d+)\s*de\s*(\d+)/);
@@ -45,26 +55,31 @@ test.describe('Cadencia - editor del catalogo nativo', () => {
   test('el campo de busqueda filtra el listado en vivo', async ({ page }) => {
     await gotoCatalog(page);
     // Lista visible al cargar: muchas filas (no las contamos exactas).
-    const search = page.getByPlaceholder(/buscar por canci[oó]n/i);
+    const search = page.getByPlaceholder(/buscar canci[oó]n/i);
     await search.fill('Queen');
 
-    // El contador debe pintar "X visibles" tras filtrar.
-    const visibles = page.locator('p[aria-live="polite"]').filter({ hasText: /visibles/i });
-    await expect(visibles).toBeVisible();
+    // El contador debe pintar "X visibles" tras filtrar, con menos canciones
+    // que el catalogo entero.
+    const counter = progressBlock(page);
+    await expect(counter).toContainText(/\d+ visibles/i);
+    const text = (await counter.textContent()) ?? '';
+    const total = Number(text.match(/de (\d+) marcadas/i)?.[1]);
+    const visible = Number(text.match(/(\d+) visibles/i)?.[1]);
+    expect(visible).toBeGreaterThan(0);
+    expect(visible).toBeLessThan(total);
   });
 
   test('desmarcar una fila reduce el contador', async ({ page }) => {
     await gotoCatalog(page);
-    const counter = page.locator('p[aria-live="polite"]').first();
+    const counter = progressBlock(page);
     const before = await counter.textContent();
     const beforeMatch = before?.match(/(\d+)\s*de/);
     expect(beforeMatch).not.toBeNull();
     const beforeCount = Number(beforeMatch?.[1] ?? '0');
 
-    // Desmarcar el primer checkbox (los del header — search/Bpm — son input
-    // pero no checkbox; el primer checkbox es de un track).
-    const firstCheckbox = page.getByRole('checkbox').first();
-    await firstCheckbox.uncheck();
+    // Desmarcar la primera cancion. Su etiqueta pasa de "Excluir ..." a
+    // "Incluir ...", por eso se pulsa en vez de usar uncheck().
+    await page.getByRole('checkbox', { name: /^excluir /i }).first().click();
 
     // El contador debe haber bajado en 1.
     await expect(counter).not.toHaveText(before ?? '');
@@ -75,11 +90,11 @@ test.describe('Cadencia - editor del catalogo nativo', () => {
     expect(afterCount).toBe(beforeCount - 1);
   });
 
-  test('descargar CSV emite un download con cabecera esperada', async ({ page }) => {
+  test('exportar CSV emite un download con cabecera esperada', async ({ page }) => {
     await gotoCatalog(page);
 
     const downloadPromise = page.waitForEvent('download');
-    await page.getByRole('button', { name: /descargar csv/i }).click();
+    await page.getByRole('button', { name: /exportar csv/i }).click();
     const download = await downloadPromise;
 
     // Nombre del archivo configurado en el handler.
@@ -104,12 +119,12 @@ test.describe('Cadencia - editor del catalogo nativo', () => {
     }
   });
 
-  test('boton Descargar se deshabilita si no hay nada marcado', async ({ page }) => {
+  test('boton Exportar se deshabilita si no hay nada marcado', async ({ page }) => {
     await gotoCatalog(page);
-    // "Desmarcar todas las visibles" sin filtro = desmarcar todo el catalogo.
-    await page.getByRole('button', { name: /desmarcar todas las visibles/i }).click();
+    // "Desmarcar −N" actua sobre las visibles: sin filtro, todo el catalogo.
+    await page.getByRole('button', { name: /desmarcar −\d+/i }).click();
 
-    const downloadBtn = page.getByRole('button', { name: /descargar csv/i });
+    const downloadBtn = page.getByRole('button', { name: /exportar csv/i });
     await expect(downloadBtn).toBeDisabled();
   });
 });

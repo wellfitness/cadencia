@@ -20,7 +20,6 @@ async function gotoPlanStep(
 ): Promise<void> {
   await page.goto('/');
   await page.getByRole('button', { name: /crear mi sesión/i }).first().click();
-  await page.getByRole('button', { name: /^continuar$/i }).click();
   if (sport === 'run') {
     await page.getByRole('radio', { name: /carrera/i }).click();
   }

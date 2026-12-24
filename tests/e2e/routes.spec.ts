@@ -17,9 +17,9 @@ test.describe('Cadencia - ruta /calendario', () => {
     await page.goto('/calendario');
     // Titulo principal de la pagina (h1 o similar).
     await expect(page.getByText(/calendario/i).first()).toBeVisible();
-    // Switch entre vista lista y vista mes (tabs o botones).
-    await expect(page.getByRole('button', { name: /lista/i }).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /mes/i }).first()).toBeVisible();
+    // Pestañas para cambiar entre vista lista y vista mes.
+    await expect(page.getByRole('tab', { name: /lista/i })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /mes/i })).toBeVisible();
   });
 
   test('boton volver lleva a la home', async ({ page }) => {
@@ -55,9 +55,16 @@ test.describe('Cadencia - ruta /tv', () => {
 
 test.describe('Cadencia - ruta /catalogo', () => {
   test('carga el editor con tabs y boton Volver', async ({ page }) => {
+    test.setTimeout(60_000);
     await page.goto('/catalogo');
-    // Tabs del editor (nativo, listas propias, descartadas).
-    await expect(page.getByText(/nativo|listas propias|descartad/i).first()).toBeVisible();
+    // Tabs del editor (nativo, mis listas, descartadas, diario).
+    // La primera espera es larga: la pagina pinta unas 10.000 filas de golpe.
+    await expect(page.getByRole('tab', { name: /cat[aá]logo nativo/i })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.getByRole('tab', { name: /mis listas/i })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /descartadas/i })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /mi diario/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /volver/i }).first()).toBeVisible();
   });
 });
@@ -65,6 +72,6 @@ test.describe('Cadencia - ruta /catalogo', () => {
 test.describe('Cadencia - ruta /ayuda', () => {
   test('home de ayuda lista articulos', async ({ page }) => {
     await page.goto('/ayuda');
-    await expect(page.getByText(/ayuda/i).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /centro de ayuda/i, level: 1 })).toBeVisible();
   });
 });

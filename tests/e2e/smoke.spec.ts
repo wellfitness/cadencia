@@ -26,9 +26,8 @@ function buildSyntheticGpx(): string {
  * Navega desde la landing al paso "Datos" del wizard, eligiendo deporte y
  * tipo de fuente en el paso "Tipo". Helper compartido por los tests.
  *
- * Flujo: landing -> click "Crear mi sesión" -> SourceTypeStep -> click
- *        "Continuar" -> toggle deporte (si run) -> click card source ->
- *        DataStep.
+ * Flujo: landing -> click "Crear mi sesión" -> SourceTypeStep -> toggle
+ *        deporte (si run) -> click card source -> DataStep.
  */
 async function navigateToDataStep(
   page: Page,
@@ -36,10 +35,7 @@ async function navigateToDataStep(
   source: 'gpx' | 'session' = 'gpx',
 ): Promise<void> {
   await page.goto('/');
-  // Landing -> abrir modal
   await page.getByRole('button', { name: /crear mi sesión/i }).first().click();
-  // Modal -> continuar al wizard
-  await page.getByRole('button', { name: /^continuar$/i }).click();
   // SourceTypeStep -> elegir deporte si es running
   if (sport === 'run') {
     await page.getByRole('radio', { name: /carrera/i }).click();
@@ -107,12 +103,6 @@ test.describe('Cadencia - landing y entrada al wizard', () => {
 
   test('boton "Crear mi sesión" lleva al primer paso del wizard', async ({ page }) => {
     await page.getByRole('button', { name: /crear mi sesión/i }).first().click();
-    await expect(page.getByRole('button', { name: /^continuar$/i })).toBeVisible();
-  });
-
-  test('continuar desde el paso "Tipo" lleva al wizard', async ({ page }) => {
-    await page.getByRole('button', { name: /crear mi sesión/i }).first().click();
-    await page.getByRole('button', { name: /^continuar$/i }).click();
     await expect(page.getByRole('heading', { name: /qué vas a hacer hoy/i })).toBeVisible();
   });
 });
@@ -125,7 +115,6 @@ test.describe('Cadencia - paso Tipo (multisport)', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: /crear mi sesión/i }).first().click();
-    await page.getByRole('button', { name: /^continuar$/i }).click();
     await page
       .getByRole('heading', { name: /qué vas a hacer hoy/i })
       .waitFor({ timeout: 5_000 });
@@ -181,9 +170,14 @@ test.describe('Cadencia - paso Datos (bike + gpx)', () => {
     await navigateToDataStep(page, 'bike', 'gpx');
   });
 
-  test('muestra el stepper con los pasos del wizard', async ({ page }) => {
+  test('muestra el stepper con los pasos del wizard', async ({ page, isMobile }) => {
     const stepper = page.getByRole('navigation', { name: /progreso del flujo/i });
     await expect(stepper).toBeVisible();
+    if (isMobile) {
+      // En movil las etiquetas se ocultan y queda el paso actual en texto.
+      await expect(stepper.getByText('2/5 · Datos', { exact: true })).toBeVisible();
+      return;
+    }
     await expect(stepper.getByText('Datos', { exact: true })).toBeVisible();
     await expect(stepper.getByText('Plan', { exact: true })).toBeVisible();
     await expect(stepper.getByText('Música', { exact: true })).toBeVisible();
