@@ -5,13 +5,14 @@ import {
   validateUserInputs,
   type UserInputsRaw,
 } from '@core/user';
-import { findTemplate, segmentInto60SecondBlocks } from '@core/segmentation';
+import { buildSessionRoute, findTemplate, segmentInto60SecondBlocks } from '@core/segmentation';
 import type {
   ClassifiedSegment,
   EditableSessionPlan,
   RouteMeta,
   SessionTemplate,
 } from '@core/segmentation';
+import { readCardiseaHash } from '@core/sessionFormats';
 import type { GpxTrack } from '@core/gpx/types';
 import { TestSetupDialog } from '@ui/components/session-builder/TestSetupDialog';
 import {
@@ -195,9 +196,36 @@ function recordSessionMatchedListUses(list: readonly MatchedSegment[] | null): v
 }
 
 function WizardApp(): JSX.Element {
+  // Lectura lazy del fragmento "#cardisea=..." en el primer render. Si trae
+  // una sesión válida, esta pestaña arranca directa en el flujo de Cardisea
+  // ignorando cualquier estado previo del wizard en sessionStorage.
+  const incoming = useState(() =>
+    typeof window === 'undefined'
+      ? ({ status: 'none' } as const)
+      : readCardiseaHash(window.location.hash),
+  )[0];
+  const hasIncomingHash = incoming.status !== 'none';
+  const incomingPlan = incoming.status === 'ok' ? incoming.plan : null;
+  const hasIncomingSession = incomingPlan !== null;
+
+  useEffect(() => {
+    if (!hasIncomingHash) return;
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    window.history.replaceState({}, '', url.pathname + url.search);
+  }, [hasIncomingHash]);
+
+  const [showCardiseaError, setShowCardiseaError] = useState<boolean>(
+    incoming.status === 'invalid',
+  );
+
   // Carga lazy del state del wizard desde sessionStorage. Necesario para
   // sobrevivir al redirect de Spotify en /callback (full page navigation).
-  const persisted = useState(() => loadWizardState())[0];
+  // Si llega una sesión válida de Cardisea, ignoramos el estado persistido.
+  const persisted = useState(() => (hasIncomingSession ? null : loadWizardState()))[0];
+  const [fromCardisea] = useState<boolean>(
+    hasIncomingSession || persisted?.fromCardisea === true,
+  );
 
   // Lectura lazy del query param "?plantilla=" en el primer render. Si llega
   // una plantilla valida, configura los estados iniciales para abrir directo
@@ -221,17 +249,32 @@ function WizardApp(): JSX.Element {
     window.history.replaceState({}, '', url.pathname + search + url.hash);
   }, [hasPendingTemplate]);
 
+  // currentYear cacheado en una sesion (no cambia significativamente durante el uso normal).
+  const [currentYear] = useState(() => new Date().getFullYear());
+
+  // Si llega una sesión válida de Cardisea y los datos guardados (en modo
+  // ciclismo + sesión) ya son válidos, preparamos la ruta desde el primer
+  // render para entrar directos en Música.
+  const initialCardiseaRoute = useState(() => {
+    if (incomingPlan === null) return null;
+    const base = loadCadenciaData().userInputs ?? EMPTY_USER_INPUTS;
+    const initialInputs: UserInputsRaw = { ...base, sport: 'bike' };
+    const check = validateUserInputs(initialInputs, currentYear, 'session');
+    if (!check.ok) return null;
+    return buildSessionRoute(incomingPlan, check.data);
+  })[0];
+
   // Vista activa: la landing es la pantalla de inicio para usuarios nuevos
   // o sesiones limpias. Si hay progreso persistido (vuelta de OAuth Spotify
-  // o refresh a media tarea) o plantilla pendiente del centro de ayuda
-  // saltamos directos al wizard para no interrumpir.
+  // o refresh a media tarea), sesión entrante de Cardisea o plantilla
+  // pendiente del centro de ayuda saltamos directos al wizard para no interrumpir.
   const hasPersistedProgress =
     persisted !== null &&
     (persisted.currentStep > 0 ||
       persisted.completedSteps.length > 0 ||
       persisted.sourceType !== undefined);
   const [view, setView] = useState<'landing' | 'wizard'>(
-    hasPersistedProgress || hasPendingTemplate ? 'wizard' : 'landing',
+    hasIncomingSession || hasPersistedProgress || hasPendingTemplate ? 'wizard' : 'landing',
   );
 
   // Banner de "datos restaurados" tras un refresh / vuelta de OAuth: solo se
@@ -245,10 +288,22 @@ function WizardApp(): JSX.Element {
   }, [showRestoredToast]);
 
   const [currentStep, setCurrentStep] = useState<number>(
-    hasPendingTemplate ? STEP_ROUTE : (persisted?.currentStep ?? STEP_TYPE),
+    hasIncomingSession
+      ? initialCardiseaRoute !== null
+        ? STEP_MUSIC
+        : STEP_DATA
+      : hasPendingTemplate
+        ? STEP_ROUTE
+        : (persisted?.currentStep ?? STEP_TYPE),
   );
   const [completedSteps, setCompletedSteps] = useState<readonly number[]>(
-    hasPendingTemplate ? [STEP_TYPE] : (persisted?.completedSteps ?? []),
+    hasIncomingSession
+      ? initialCardiseaRoute !== null
+        ? [STEP_TYPE, STEP_DATA, STEP_ROUTE]
+        : [STEP_TYPE]
+      : hasPendingTemplate
+        ? [STEP_TYPE]
+        : (persisted?.completedSteps ?? []),
   );
 
   // State del usuario lifteado aqui para que pasos posteriores (Ruta, Resultado)
@@ -259,11 +314,11 @@ function WizardApp(): JSX.Element {
   const [inputs, dispatch] = useReducer(
     userInputsReducer,
     null,
-    (): UserInputsRaw => loadCadenciaData().userInputs ?? EMPTY_USER_INPUTS,
+    (): UserInputsRaw => {
+      const base = loadCadenciaData().userInputs ?? EMPTY_USER_INPUTS;
+      return hasIncomingSession ? { ...base, sport: 'bike' } : base;
+    },
   );
-
-  // currentYear cacheado en una sesion (no cambia significativamente durante el uso normal).
-  const [currentYear] = useState(() => new Date().getFullYear());
 
   // Persistencia debounceada al cadenciaStore (SoT del motor de sync con
   // Drive). Filosofia: localStorage es del navegador del usuario, no un
@@ -297,16 +352,26 @@ function WizardApp(): JSX.Element {
 
   // Origen de la ruta y plan de sesion editable (rama indoor cycling).
   const [sourceType, setSourceType] = useState<RouteSourceType | null>(
-    hasPendingTemplate ? 'session' : (persisted?.sourceType ?? null),
+    hasIncomingSession
+      ? 'session'
+      : hasPendingTemplate
+        ? 'session'
+        : (persisted?.sourceType ?? null),
   );
   const [sessionPlan, setSessionPlan] = useState<EditableSessionPlan | null>(
-    pendingTemplate !== null
-      ? { name: pendingTemplate.name, items: [...pendingTemplate.items] }
-      : (persisted?.sessionPlan ?? null),
+    incomingPlan !== null
+      ? incomingPlan
+      : pendingTemplate !== null
+        ? { name: pendingTemplate.name, items: [...pendingTemplate.items] }
+        : (persisted?.sessionPlan ?? null),
   );
   // Plantilla activa de la SessionBuilder (null si edita desde cero).
   const [activeTemplateId, setActiveTemplateId] = useState<string | null>(
-    pendingTemplate !== null ? pendingTemplate.id : (persisted?.activeTemplateId ?? null),
+    hasIncomingSession
+      ? null
+      : pendingTemplate !== null
+        ? pendingTemplate.id
+        : (persisted?.activeTemplateId ?? null),
   );
 
   // La validacion depende del sourceType: en modo 'session' relajamos las
@@ -321,9 +386,11 @@ function WizardApp(): JSX.Element {
   // pueda leerlo sin volver atras). Inicializado desde sessionStorage si el
   // usuario vuelve del OAuth de Spotify.
   const [routeSegments, setRouteSegments] = useState<readonly ClassifiedSegment[] | null>(
-    persisted?.routeSegments ?? null,
+    initialCardiseaRoute?.segments ?? persisted?.routeSegments ?? null,
   );
-  const [routeMeta, setRouteMeta] = useState<RouteMeta | null>(persisted?.routeMeta ?? null);
+  const [routeMeta, setRouteMeta] = useState<RouteMeta | null>(
+    initialCardiseaRoute?.meta ?? persisted?.routeMeta ?? null,
+  );
 
   // GpxTrack parseado del archivo subido por el usuario. Vive solo en memoria
   // (no en sessionStorage: serializado pesa cientos de KB para rutas largas).
@@ -428,9 +495,18 @@ function WizardApp(): JSX.Element {
   // Fuente del catalogo en MusicStep: solo lo subido por el usuario o ambos
   // combinados (predefinido + uploads). Default 'both' — el catalogo nativo
   // viaja siempre como base; "Solo predefinida" se retiro del UI porque era
-  // redundante con "Combinar ambas" sin CSVs subidos.
+  // redundante con "Combinar ambas" sin CSVs subidos. Con sesiones de Cardisea
+  // el modo queda fijado siempre en 'mine'.
   const [musicSourceMode, setMusicSourceMode] = useState<MusicSourceMode>(
-    persisted?.musicSourceMode ?? 'both',
+    fromCardisea ? 'mine' : (persisted?.musicSourceMode ?? 'both'),
+  );
+  const effectiveMusicSourceMode: MusicSourceMode = fromCardisea ? 'mine' : musicSourceMode;
+  const handleMusicSourceModeChange = useCallback(
+    (next: MusicSourceMode): void => {
+      if (fromCardisea) return;
+      setMusicSourceMode(next);
+    },
+    [fromCardisea],
   );
 
   // CSVs subidos por el usuario. Desde Fase E viven persistidos en
@@ -458,25 +534,19 @@ function WizardApp(): JSX.Element {
   // "Otro tema" en Result.
   const livePool = useMemo<readonly Track[]>(() => {
     const dismissed = new Set(cadenciaData.dismissedTrackUris);
-    const excludedNative = new Set(cadenciaData.nativeCatalogPrefs?.excludedUris ?? []);
     const userTracks: Track[] = uploadedCsvs.flatMap((c) => [...c.tracks]);
-    const native = loadNativeTracks().filter((t) => !excludedNative.has(t.uri));
-    let merged: readonly Track[];
-    switch (musicSourceMode) {
-      case 'mine':
-        merged = dedupeByUri(userTracks);
-        break;
-      case 'predefined':
-        merged = dedupeByUri(native);
-        break;
-      case 'both':
-      default:
-        merged = dedupeByUri([...native, ...userTracks]);
-        break;
+    if (effectiveMusicSourceMode === 'mine') {
+      return dedupeByUri(userTracks).filter((t) => !dismissed.has(t.uri));
     }
+    const excludedNative = new Set(cadenciaData.nativeCatalogPrefs?.excludedUris ?? []);
+    const native = loadNativeTracks().filter((t) => !excludedNative.has(t.uri));
+    const merged =
+      effectiveMusicSourceMode === 'predefined'
+        ? dedupeByUri(native)
+        : dedupeByUri([...native, ...userTracks]);
     return merged.filter((t) => !dismissed.has(t.uri));
   }, [
-    musicSourceMode,
+    effectiveMusicSourceMode,
     uploadedCsvs,
     cadenciaData.dismissedTrackUris,
     cadenciaData.nativeCatalogPrefs,
@@ -573,13 +643,14 @@ function WizardApp(): JSX.Element {
       matchedList,
       musicPreferences,
       replacedIndices: Array.from(replacedIndices),
-      musicSourceMode,
+      musicSourceMode: effectiveMusicSourceMode,
       playlistName,
       activeTemplateId,
       ...(matchSignature !== undefined ? { matchSignature } : {}),
       ...(sourceType !== null ? { sourceType } : {}),
       ...(sessionPlan !== null ? { sessionPlan } : {}),
       ...(aiProposal.stored !== null ? { aiProposal: aiProposal.stored } : {}),
+      ...(fromCardisea ? { fromCardisea: true } : {}),
     });
   }, [
     currentStep,
@@ -589,16 +660,39 @@ function WizardApp(): JSX.Element {
     matchedList,
     musicPreferences,
     replacedIndices,
-    musicSourceMode,
+    effectiveMusicSourceMode,
     playlistName,
     activeTemplateId,
     matchSignature,
     sourceType,
     sessionPlan,
     aiProposal.stored,
+    fromCardisea,
   ]);
 
   const handleNext = useCallback((): void => {
+    if (
+      currentStep === STEP_DATA &&
+      fromCardisea &&
+      returnTarget === null &&
+      routeSegments === null &&
+      sessionPlan !== null &&
+      validation.ok
+    ) {
+      const built = buildSessionRoute(sessionPlan, validation.data);
+      if (built !== null) {
+        setRouteSegments(built.segments);
+        setRouteMeta(built.meta);
+        setCompletedSteps((prev) => {
+          const next = new Set(prev);
+          next.add(STEP_DATA);
+          next.add(STEP_ROUTE);
+          return Array.from(next);
+        });
+        setCurrentStep(STEP_MUSIC);
+        return;
+      }
+    }
     setCompletedSteps((prev) => (prev.includes(currentStep) ? prev : [...prev, currentStep]));
     // Si veniamos de un detour ("Ajustar mis datos / musica" desde Resultado)
     // y el usuario avanza, le devolvemos al paso de origen en vez de seguir
@@ -610,7 +704,7 @@ function WizardApp(): JSX.Element {
       return;
     }
     setCurrentStep((prev) => Math.min(prev + 1, STEPS.length - 1));
-  }, [currentStep, returnTarget]);
+  }, [currentStep, fromCardisea, returnTarget, routeSegments, sessionPlan, validation]);
 
   const handleBack = useCallback((): void => {
     // Mismo retorno inteligente para "Atras": si tenemos un detour activo,
@@ -760,7 +854,7 @@ function WizardApp(): JSX.Element {
     // uploadedCsvs persiste deliberadamente: las listas del usuario son
     // del usuario, no de la sesion — sobreviven a "Crear otra playlist".
     setPlaylistName('');
-    setMusicSourceMode('both');
+    setMusicSourceMode(fromCardisea ? 'mine' : 'both');
     setSessionPlan(null);
     setActiveTemplateId(null);
     setSourceType(null);
@@ -814,13 +908,23 @@ function WizardApp(): JSX.Element {
   // Landing: pantalla de inicio. Al pulsar "Empezar" entramos al wizard
   // por el paso Tipo (STEP_TYPE = 0).
   if (view === 'landing') {
-    return <Landing onStart={() => setView('wizard')} />;
+    return (
+      <>
+        {showCardiseaError && (
+          <CardiseaLinkErrorBanner onClose={() => setShowCardiseaError(false)} />
+        )}
+        <Landing onStart={() => setView('wizard')} />
+      </>
+    );
   }
 
   const currentStepLabel = STEPS[currentStep]?.label ?? '';
 
   return (
     <div className="min-h-full flex flex-col bg-gris-50">
+      {showCardiseaError && (
+        <CardiseaLinkErrorBanner onClose={() => setShowCardiseaError(false)} />
+      )}
       <Header />
       {pendingTestSetup !== null && pendingTestSetup.testProtocol !== undefined && (
         <TestSetupDialog
@@ -931,8 +1035,8 @@ function WizardApp(): JSX.Element {
             activeProposal={aiProposal.view}
             onApplyProposal={aiProposal.apply}
             onRemoveProposal={aiProposal.remove}
-            sourceMode={musicSourceMode}
-            onSourceModeChange={setMusicSourceMode}
+            sourceMode={effectiveMusicSourceMode}
+            onSourceModeChange={handleMusicSourceModeChange}
             uploadedCsvs={uploadedCsvs}
             onCsvUploaded={(csvText, name) => {
               createUploadedCsv({ csvText, name });
@@ -987,6 +1091,28 @@ function WizardApp(): JSX.Element {
       </main>
 
       <Footer />
+    </div>
+  );
+}
+
+function CardiseaLinkErrorBanner({ onClose }: { onClose: () => void }): JSX.Element {
+  return (
+    <div role="alert" className="border-b-2 border-rosa-600 bg-rosa-100/80 text-rosa-700">
+      <div className="mx-auto w-full max-w-4xl px-4 py-2.5 flex items-center gap-3 text-base">
+        <MaterialIcon name="error_outline" size="small" className="text-rosa-600 flex-shrink-0" />
+        <p className="flex-1">
+          No hemos podido leer la sesión que venía de Cardisea. Vuelve al juego y pulsa otra vez
+          &quot;Crear lista de música&quot;.
+        </p>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Cerrar aviso"
+          className="text-rosa-700 hover:text-gris-900 min-h-[44px] min-w-[44px] flex items-center justify-center flex-shrink-0"
+        >
+          <MaterialIcon name="close" size="small" />
+        </button>
+      </div>
     </div>
   );
 }

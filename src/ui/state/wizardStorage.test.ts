@@ -34,3 +34,17 @@ describe('wizardStorage: propuesta del asistente', () => {
     expect(loadWizardState()).toEqual(base);
   });
 });
+
+describe('wizardStorage: fromCardisea', () => {
+  beforeEach(() => sessionStorage.clear());
+
+  it('guarda y recupera fromCardisea cuando es booleano', () => {
+    saveWizardState({ ...base, fromCardisea: true });
+    expect(loadWizardState()?.fromCardisea).toBe(true);
+  });
+
+  it('rechaza fromCardisea si no es booleano', () => {
+    sessionStorage.setItem(KEY, JSON.stringify({ ...base, fromCardisea: 'si' }));
+    expect(loadWizardState()).toBeNull();
+  });
+});

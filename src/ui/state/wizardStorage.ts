@@ -80,6 +80,8 @@ export interface WizardState {
   plannedRouteContext?: PlannedRouteContext;
   /** Propuesta musical del asistente de IA. Efímera, solo de esta sesión. */
   aiProposal?: StoredProposal;
+  /** True si la pestaña se abrió desde un enlace de Cardisea. */
+  fromCardisea?: boolean;
 }
 
 // v2: ampliacion del schema con activeTemplateId, musicSourceMode, replacedIndices,
@@ -158,7 +160,8 @@ function isWizardState(value: unknown): value is WizardState {
     (v['playlistName'] === undefined || typeof v['playlistName'] === 'string') &&
     (v['matchSignature'] === undefined || typeof v['matchSignature'] === 'string') &&
     (v['plannedRouteContext'] === undefined ||
-      (typeof v['plannedRouteContext'] === 'object' && v['plannedRouteContext'] !== null))
+      (typeof v['plannedRouteContext'] === 'object' && v['plannedRouteContext'] !== null)) &&
+    (v['fromCardisea'] === undefined || typeof v['fromCardisea'] === 'boolean')
   );
 }
 
