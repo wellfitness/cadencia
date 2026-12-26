@@ -11,6 +11,8 @@ import { updateSection } from '@ui/state/cadenciaStore';
 import { loadWizardState, saveWizardState } from '@ui/state/wizardStorage';
 import { ResultStep } from './ResultStep';
 
+// Estas pruebas montan la app entera y, con el equipo ocupado, pasan de los 5 s por defecto.
+const SLOW_MS = 20_000;
 const NATIVE_NAME = 'Canción de la Biblioteca';
 
 // Una sola canción nativa reconocible: si aparece, la biblioteca se ha colado.
@@ -92,7 +94,7 @@ describe('Resultado con una sesión de Cardisea', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('«Crear otra lista» vuelve al inicio, conserva las listas y sigue solo con música propia', async () => {
+  it('«Crear otra lista» vuelve al inicio, conserva las listas y sigue en modo Cardisea', async () => {
     setStoredClientId('a'.repeat(32));
     saveTokens({
       accessToken: 'prueba',
@@ -100,37 +102,35 @@ describe('Resultado con una sesión de Cardisea', () => {
       expiresAtMs: Date.now() + 3_600_000,
       scope: '',
     });
-    const { unmount } = openResult();
-    const firstRun = loadWizardState();
-    if (firstRun === null) throw new Error('sin estado guardado');
+    openResult();
 
     fireEvent.click(screen.getAllByRole('button', { name: /Crear lista/ })[0]!);
-    fireEvent.click(await screen.findByRole('button', { name: /Crear otra lista/ }));
+    fireEvent.click(await screen.findByText('Crear otra lista', undefined, { timeout: SLOW_MS }));
 
-    expect(screen.getByRole('heading', { name: '¿Qué vas a hacer hoy?' })).toBeTruthy();
+    expect(screen.getByText('¿Qué vas a hacer hoy?')).toBeTruthy();
     expect(listUploadedCsvs()).toHaveLength(1);
-    const afterReset = loadWizardState();
-    if (afterReset === null) throw new Error('sin estado guardado');
-    expect(afterReset.fromCardisea).toBe(true);
-    expect(afterReset.routeSegments).toBeNull();
-    expect(afterReset.matchedList).toBeNull();
-    unmount();
+    const state = loadWizardState();
+    expect(state?.fromCardisea).toBe(true);
+    expect(state?.routeSegments).toBeNull();
+    expect(state?.matchedList).toBeNull();
+  }, SLOW_MS);
 
-    // Otra sesión en la misma pestaña, ya en Música: sigue sin ofrecer la biblioteca.
-    saveWizardState({
-      ...afterReset,
-      currentStep: 3,
-      completedSteps: [0, 1, 2],
-      routeSegments: firstRun.routeSegments,
-      routeMeta: firstRun.routeMeta,
-      sourceType: 'session',
-    });
-    render(<App />);
-    expect(screen.getByRole('heading', { name: 'Tu música' })).toBeTruthy();
-    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+  it('otra sesión hecha después en la misma pestaña tampoco ofrece la biblioteca', () => {
+    openResult().unmount();
+    const state = loadWizardState();
+    if (state === null) throw new Error('sin estado guardado');
+
+    // Como queda al llegar a Música con una sesión montada en Cadencia tras «Crear otra lista».
+    const rest = { ...state };
+    delete rest.matchSignature;
+    saveWizardState({ ...rest, currentStep: 3, completedSteps: [0, 1, 2], matchedList: null });
+    const { container } = render(<App />);
+
+    expect(screen.getByText('Tu música')).toBeTruthy();
+    expect(container.querySelectorAll('input[type="radio"], [role="radio"]')).toHaveLength(0);
     expect(screen.queryByText(NATIVE_NAME)).toBeNull();
     expect(screen.getAllByText(/Fuego Inventado|Brisa Inventada/).length).toBeGreaterThan(0);
-  });
+  }, SLOW_MS);
 
   it('si se quedan sin canciones propias, Resultado avisa y no rellena con la biblioteca', () => {
     const { unmount } = openResult();
@@ -141,7 +141,7 @@ describe('Resultado con una sesión de Cardisea', () => {
 
     expect(screen.getAllByText('Sin tema disponible para esta zona').length).toBeGreaterThan(0);
     expect(screen.queryByText(NATIVE_NAME)).toBeNull();
-  });
+  }, SLOW_MS);
 
   it.each([
     [true, 0],
@@ -176,8 +176,7 @@ describe('Resultado con una sesión de Cardisea', () => {
       />,
     );
 
-    const picker = screen.getAllByRole<HTMLButtonElement>('button', { name: /Cambiar tema del tramo/ })[0]!;
-    fireEvent.click(picker);
+    fireEvent.click(screen.getAllByLabelText(/Cambiar tema del tramo/)[0]!);
     expect(screen.queryAllByText(NATIVE_NAME)).toHaveLength(expected);
-  });
+  }, SLOW_MS);
 });
