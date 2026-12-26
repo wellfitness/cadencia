@@ -1,7 +1,12 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { EMPTY_USER_INPUTS } from '@core/user';
+import { createUploadedCsv } from '@core/csvs/uploadedCsvs';
+import { EMPTY_PREFERENCES } from '@core/matching';
+import { buildSessionRoute } from '@core/segmentation';
+import { readCardiseaHash } from '@core/sessionFormats';
+import { EMPTY_USER_INPUTS, validateUserInputs } from '@core/user';
 import { updateSection } from '@ui/state/cadenciaStore';
+import { saveWizardState } from '@ui/state/wizardStorage';
 import { App } from './App';
 
 beforeAll(() => {
@@ -28,6 +33,15 @@ const VALID =
 const INVALID_ALERT_TEXT =
   'No hemos podido leer la sesión que venía de Cardisea. Vuelve al juego y pulsa otra vez "Crear lista de música".';
 
+const CSV_HEADER =
+  'Track URI,Track Name,Album Name,Artist Name(s),Release Date,Duration (ms),Popularity,Explicit,Added By,Added At,Genres,Record Label,Danceability,Energy,Key,Loudness,Mode,Speechiness,Acousticness,Instrumentalness,Liveness,Valence,Tempo,Time Signature';
+
+const TWO_TRACKS_CSV = [
+  CSV_HEADER,
+  'spotify:track:cardisea1,"Fuego Inventado","Album Uno","Banda Ficticia",2024-01-01,240000,60,false,user,2026-01-01T00:00:00Z,"rock","Label",0.6,0.85,5,-5,1,0.05,0.1,0.001,0.1,0.6,105,4',
+  'spotify:track:cardisea2,"Brisa Inventada","Album Dos","Duo Ficticio",2024-01-01,240000,55,false,user,2026-01-01T00:00:00Z,"pop","Label",0.6,0.55,2,-7,1,0.04,0.2,0.001,0.1,0.5,82,4',
+].join('\n');
+
 describe('App: entrada desde Cardisea', () => {
   beforeEach(() => {
     cleanup();
@@ -36,15 +50,14 @@ describe('App: entrada desde Cardisea', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('con datos entra directo en Música, elige mine y limpia el hash', () => {
+  it('con datos entra directo en Música, sin radios de fuente y limpia el hash', () => {
     updateSection('userInputs', { ...EMPTY_USER_INPUTS, maxHeartRate: 170 });
     window.history.replaceState(null, '', '/' + VALID);
 
     render(<App />);
 
     expect(screen.getByRole('heading', { name: 'Tu música' })).toBeTruthy();
-    const mineRadio = screen.getByRole<HTMLInputElement>('radio', { name: /Solo mis CSV/i });
-    expect(mineRadio.checked).toBe(true);
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
     expect(window.location.hash).toBe('');
   });
 
@@ -107,5 +120,103 @@ describe('App: entrada desde Cardisea', () => {
       screen.getAllByRole('button', { name: /Crear mi sesión en Cadencia/i }).length,
     ).toBeGreaterThan(0);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('desde Cardisea oculta la biblioteca predefinida, enseña Exportify y bloquea avanzar sin listas', () => {
+    updateSection('userInputs', { ...EMPTY_USER_INPUTS, maxHeartRate: 170 });
+    window.history.replaceState(null, '', '/' + VALID);
+
+    render(<App />);
+
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.queryByText(/Combinar ambas/i)).toBeNull();
+    expect(screen.queryByText(/Solo predefinida/i)).toBeNull();
+    expect(screen.queryByText(/Editar mi catálogo/i)).toBeNull();
+    expect(screen.queryByText(/biblioteca predefinida/i)).toBeNull();
+
+    expect(
+      screen.getByText('Sesión de Cardisea. Aquí solo usamos tus propias listas de Spotify.'),
+    ).toBeTruthy();
+    expect(screen.getByText('¿Cómo traer tu música de Spotify?')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Arrastra el CSV al recuadro, o pulsa para seleccionarlo. Cadencia lee BPM, energía y géneros para encajar cada canción con su zona.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(/Mueve aquí tus listas de música/i)).toBeTruthy();
+    expect(screen.getByText(/Sube al menos una lista para seguir\./i)).toBeTruthy();
+    expect(
+      screen.getByText('Sin canciones todavía. Sube una de tus listas y aparecerán aquí.'),
+    ).toBeTruthy();
+
+    const nextButtons = screen.getAllByRole<HTMLButtonElement>('button', {
+      name: '¡A pedalear!',
+    });
+    expect(nextButtons.length).toBeGreaterThan(0);
+    for (const btn of nextButtons) {
+      expect(btn.disabled).toBe(true);
+    }
+  });
+
+  it('desde Cardisea con una lista subida usa solo sus canciones y deja avanzar', () => {
+    updateSection('userInputs', { ...EMPTY_USER_INPUTS, maxHeartRate: 170 });
+    createUploadedCsv({ csvText: TWO_TRACKS_CSV, name: 'mis-canciones.csv' });
+    window.history.replaceState(null, '', '/' + VALID);
+
+    render(<App />);
+
+    expect(screen.queryByText(/biblioteca predefinida/i)).toBeNull();
+    const listHeading = screen.getByRole('heading', { name: 'Tu lista' });
+    const listCard = listHeading.closest('section') ?? listHeading.parentElement?.parentElement;
+    const listItems = listCard?.querySelectorAll('li') ?? [];
+    expect(listItems.length).toBeGreaterThan(0);
+    for (const li of Array.from(listItems)) {
+      const text = li.textContent ?? '';
+      expect(text.includes('Fuego Inventado') || text.includes('Brisa Inventada')).toBe(true);
+    }
+
+    const nextButtons = screen.getAllByRole<HTMLButtonElement>('button', {
+      name: '¡A pedalear!',
+    });
+    expect(nextButtons[0]?.disabled).toBe(false);
+    fireEvent.click(nextButtons[0]!);
+    expect(screen.getByRole('heading', { name: 'Tu lista', level: 2 })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Crear en Spotify' })).toBeTruthy();
+  });
+
+  it('entrando sin enlace siguen los tres radios, Editar mi catálogo y el paso 3 de Exportify', () => {
+    const inputs = { ...EMPTY_USER_INPUTS, maxHeartRate: 170 };
+    updateSection('userInputs', inputs);
+    const parsed = readCardiseaHash(VALID);
+    if (parsed.status !== 'ok') throw new Error(parsed.status);
+    const check = validateUserInputs(inputs, new Date().getFullYear(), 'session');
+    if (!check.ok) throw new Error('invalid inputs');
+    const route = buildSessionRoute(parsed.plan, check.data);
+    if (route === null) throw new Error('null route');
+
+    saveWizardState({
+      currentStep: 3,
+      completedSteps: [0, 1, 2],
+      routeSegments: route.segments,
+      routeMeta: route.meta,
+      matchedList: null,
+      musicPreferences: EMPTY_PREFERENCES,
+      sourceType: 'session',
+      sessionPlan: parsed.plan,
+    });
+
+    render(<App />);
+
+    expect(screen.getByRole('heading', { name: 'Tu música' })).toBeTruthy();
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    expect(screen.getByText('Combinar ambas')).toBeTruthy();
+    expect(screen.getByText('Solo predefinida')).toBeTruthy();
+    expect(screen.getByText('Solo mis CSV')).toBeTruthy();
+    expect(screen.getByText('Editar mi catálogo')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Elige «Solo mis CSV» o «Combinar ambas» y arrastra el CSV al recuadro, o pulsa para seleccionarlo. Cadencia lee BPM, energía y géneros para encajar cada canción con su zona.',
+      ),
+    ).toBeTruthy();
   });
 });

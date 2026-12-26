@@ -1049,6 +1049,7 @@ function WizardApp(): JSX.Element {
             onAdvance={handleMatchedAdvance}
             onBack={handleBack}
             crossZoneMode={crossZoneMode}
+            ownTracksOnly={fromCardisea}
           />
         )}
         {currentStep === STEP_MUSIC && (routeSegments === null || routeMeta === null) && (
@@ -1080,6 +1081,7 @@ function WizardApp(): JSX.Element {
               onRegenerateSeed={handleRegenerateSeed}
               crossZoneMode={crossZoneMode}
               sourceType={sourceType ?? 'gpx'}
+              ownTracksOnly={fromCardisea}
               {...(sourceType === 'session' ? { onEnterTVMode: handleEnterTVMode } : {})}
             />
           )}

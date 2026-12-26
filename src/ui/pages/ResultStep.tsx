@@ -102,6 +102,8 @@ export interface ResultStepProps {
    * y no se duplica aquí.
    */
   sourceType: 'gpx' | 'session';
+  /** True cuando la sesión llega desde Cardisea: nunca cae al catálogo nativo. */
+  ownTracksOnly?: boolean;
 }
 
 type Phase = 'idle' | 'authorizing' | 'exchanging' | 'creating' | 'done' | 'error';
@@ -127,6 +129,7 @@ export function ResultStep({
   onRegenerateSeed,
   crossZoneMode = 'overlap',
   sourceType,
+  ownTracksOnly = false,
 }: ResultStepProps): JSX.Element {
   void validation;
   void validatedInputs;
@@ -136,10 +139,16 @@ export function ResultStep({
   const clientId = getSpotifyClientId();
   // Catalogo activo: el que viene del paso Musica (incluye uploads del
   // usuario). Si no hay (refresh de pestaña, callback OAuth), fallback a
-  // los CSVs nativos para no quedarnos sin pool.
+  // los CSVs nativos para no quedarnos sin pool, salvo en sesiones de
+  // Cardisea (`ownTracksOnly`), que nunca usan la biblioteca integrada.
   const tracks = useMemo(
-    () => (providedTracks && providedTracks.length > 0 ? providedTracks : loadNativeTracks()),
-    [providedTracks],
+    () =>
+      ownTracksOnly
+        ? (providedTracks ?? [])
+        : providedTracks && providedTracks.length > 0
+          ? providedTracks
+          : loadNativeTracks(),
+    [ownTracksOnly, providedTracks],
   );
 
   const [phase, setPhase] = useState<Phase>('idle');

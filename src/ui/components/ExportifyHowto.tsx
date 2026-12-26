@@ -13,7 +13,12 @@ import { MaterialIcon } from './MaterialIcon';
  * abrir vía `group-open:rotate-180` (Tailwind variante de `<details
  * className="group">`).
  */
-export function ExportifyHowto(): JSX.Element {
+export interface ExportifyHowtoProps {
+  /** True cuando la sesión llega desde Cardisea: omite las referencias a los radios de fuente. */
+  ownTracksOnly?: boolean;
+}
+
+export function ExportifyHowto({ ownTracksOnly = false }: ExportifyHowtoProps): JSX.Element {
   return (
     <details className="group rounded-xl bg-rosa-100 border-2 border-rosa-400">
       <summary
@@ -68,7 +73,11 @@ export function ExportifyHowto(): JSX.Element {
           <Step
             number={3}
             title="Cárgala aquí mismo"
-            description="Elige «Solo mis CSV» o «Combinar ambas» y arrastra el CSV al recuadro, o pulsa para seleccionarlo. Cadencia lee BPM, energía y géneros para encajar cada canción con su zona."
+            description={
+              ownTracksOnly
+                ? 'Arrastra el CSV al recuadro, o pulsa para seleccionarlo. Cadencia lee BPM, energía y géneros para encajar cada canción con su zona.'
+                : 'Elige «Solo mis CSV» o «Combinar ambas» y arrastra el CSV al recuadro, o pulsa para seleccionarlo. Cadencia lee BPM, energía y géneros para encajar cada canción con su zona.'
+            }
           />
         </ol>
 

@@ -77,6 +77,8 @@ export interface MusicStepProps {
    *   Adecuado para sesiones indoor por intervalos.
    */
   crossZoneMode?: CrossZoneMode;
+  /** True cuando la sesión llega desde Cardisea: oculta la biblioteca integrada. */
+  ownTracksOnly?: boolean;
 }
 
 export function MusicStep({
@@ -97,6 +99,7 @@ export function MusicStep({
   onAdvance,
   onBack,
   crossZoneMode = 'overlap',
+  ownTracksOnly = false,
 }: MusicStepProps): JSX.Element {
   // Unico state local que sobrevive: errores transitorios de subida de CSV.
   // Todo lo demas viene controlado desde App.
@@ -175,6 +178,7 @@ export function MusicStep({
   const hasUserTracks = validUploads.length > 0;
   const showDropzone = sourceMode === 'mine' || sourceMode === 'both';
   const needsUserUpload = sourceMode === 'mine' && !hasUserTracks;
+  const displayList = ownTracksOnly && needsUserUpload ? [] : list;
 
   // Aviso visible (no excluyente) sobre crossZoneMode para depuracion futura.
   void crossZoneMode;
@@ -183,62 +187,74 @@ export function MusicStep({
     <WizardStep>
       <WizardStepHeading
         title="Tu música"
-        subtitle="Elige de dónde sale el catálogo y marca los géneros que te van."
+        subtitle={
+          ownTracksOnly
+            ? 'Sube tus listas y elegimos la canción que va con cada tramo.'
+            : 'Elige de dónde sale el catálogo y marca los géneros que te van.'
+        }
       />
       <Card title="De dónde sale tu música" titleIcon="library_music">
         <div className="mb-4">
-          <ExportifyHowto />
+          <ExportifyHowto ownTracksOnly={ownTracksOnly} />
         </div>
-        <fieldset className="space-y-2">
-          <legend className="sr-only">Fuente del catálogo de música</legend>
-          <SourceRadio
-            value="both"
-            current={sourceMode}
-            onChange={onSourceModeChange}
-            title="Combinar ambas"
-            desc="La biblioteca predefinida más tus CSV. Damos preferencia a tus canciones cuando encajan; si te quedas corto, completamos con la predefinida."
-          />
-          <SourceRadio
-            value="predefined"
-            current={sourceMode}
-            onChange={onSourceModeChange}
-            title="Solo predefinida"
-            desc="La biblioteca curada de Cadencia. Útil para descubrir géneros sin mezclar con tus listas."
-          />
-          <SourceRadio
-            value="mine"
-            current={sourceMode}
-            onChange={onSourceModeChange}
-            title="Solo mis CSV"
-            desc="Solo canciones que tú subas. Máxima personalización; necesitas subir al menos un CSV."
-          />
-        </fieldset>
+        {ownTracksOnly ? (
+          <p className="text-base text-gris-700">
+            Sesión de Cardisea. Aquí solo usamos tus propias listas de Spotify.
+          </p>
+        ) : (
+          <>
+            <fieldset className="space-y-2">
+              <legend className="sr-only">Fuente del catálogo de música</legend>
+              <SourceRadio
+                value="both"
+                current={sourceMode}
+                onChange={onSourceModeChange}
+                title="Combinar ambas"
+                desc="La biblioteca predefinida más tus CSV. Damos preferencia a tus canciones cuando encajan; si te quedas corto, completamos con la predefinida."
+              />
+              <SourceRadio
+                value="predefined"
+                current={sourceMode}
+                onChange={onSourceModeChange}
+                title="Solo predefinida"
+                desc="La biblioteca curada de Cadencia. Útil para descubrir géneros sin mezclar con tus listas."
+              />
+              <SourceRadio
+                value="mine"
+                current={sourceMode}
+                onChange={onSourceModeChange}
+                title="Solo mis CSV"
+                desc="Solo canciones que tú subas. Máxima personalización; necesitas subir al menos un CSV."
+              />
+            </fieldset>
 
-        <button
-          type="button"
-          onClick={() => navigateInApp('/catalogo')}
-          className="mt-4 w-full inline-flex items-start gap-3 px-3 py-3 rounded-lg border border-gris-300 bg-white text-left hover:border-tulipTree-400 hover:bg-tulipTree-50 transition-colors min-h-[44px]"
-        >
-          <MaterialIcon
-            name="edit_note"
-            size="small"
-            className="text-tulipTree-600 mt-0.5 flex-shrink-0"
-          />
-          <span className="flex-1 min-w-0">
-            <span className="block text-sm font-semibold text-gris-800">
-              Editar mi catálogo
-            </span>
-            <span className="block text-xs text-gris-500">
-              Sube tus listas de Spotify, desmarca canciones del catálogo predefinido
-              y revisa las que descartaste. Todo se guarda en tu navegador.
-            </span>
-          </span>
-          <MaterialIcon
-            name="arrow_forward"
-            size="small"
-            className="text-gris-400 mt-0.5 flex-shrink-0"
-          />
-        </button>
+            <button
+              type="button"
+              onClick={() => navigateInApp('/catalogo')}
+              className="mt-4 w-full inline-flex items-start gap-3 px-3 py-3 rounded-lg border border-gris-300 bg-white text-left hover:border-tulipTree-400 hover:bg-tulipTree-50 transition-colors min-h-[44px]"
+            >
+              <MaterialIcon
+                name="edit_note"
+                size="small"
+                className="text-tulipTree-600 mt-0.5 flex-shrink-0"
+              />
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm font-semibold text-gris-800">
+                  Editar mi catálogo
+                </span>
+                <span className="block text-xs text-gris-500">
+                  Sube tus listas de Spotify, desmarca canciones del catálogo predefinido
+                  y revisa las que descartaste. Todo se guarda en tu navegador.
+                </span>
+              </span>
+              <MaterialIcon
+                name="arrow_forward"
+                size="small"
+                className="text-gris-400 mt-0.5 flex-shrink-0"
+              />
+            </button>
+          </>
+        )}
 
         {showDropzone && (
           <div className="mt-4 space-y-3">
@@ -312,8 +328,17 @@ export function MusicStep({
               className="text-rosa-600 flex-shrink-0 mt-0.5"
             />
             <p className="text-sm text-gris-800">
-              <strong>No puedes continuar con esta fuente sin CSV cargados.</strong>{' '}
-              Sube al menos un CSV válido o cambia la fuente a «Combinar ambas».
+              {ownTracksOnly ? (
+                <>
+                  <strong>Sube al menos una lista para seguir.</strong> Más arriba te explicamos
+                  cómo conseguirla.
+                </>
+              ) : (
+                <>
+                  <strong>No puedes continuar con esta fuente sin CSV cargados.</strong>{' '}
+                  Sube al menos un CSV válido o cambia la fuente a «Combinar ambas».
+                </>
+              )}
             </p>
           </div>
         )}
@@ -366,6 +391,7 @@ export function MusicStep({
           repeatedDistinct={repeatedDistinct}
           availableTotal={availableTotal}
           sourceMode={sourceMode}
+          ownTracksOnly={ownTracksOnly}
           onSwitchToBoth={() => onSourceModeChange('both')}
         />
       )}
@@ -376,7 +402,7 @@ export function MusicStep({
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <p className="text-sm text-gris-600">
-              <strong className="text-gris-800 tabular-nums">{list.length}</strong> temas
+              <strong className="text-gris-800 tabular-nums">{displayList.length}</strong> temas
               para <strong className="text-gris-800 tabular-nums">{totalMinutes} min</strong> de
               ruta
             </p>
@@ -384,7 +410,7 @@ export function MusicStep({
               Vista previa, podrás editarla en el siguiente paso.
             </span>
           </div>
-          {onRegenerateSeed !== undefined && list.length > 0 && (
+          {onRegenerateSeed !== undefined && displayList.length > 0 && (
             <Button
               variant="accent"
               size="sm"
@@ -396,17 +422,19 @@ export function MusicStep({
             </Button>
           )}
         </div>
-        {list.length === 0 ? (
+        {displayList.length === 0 ? (
           <p className="text-sm text-gris-500 italic">
-            {needsUserUpload
-              ? 'Sin temas que mostrar. Sube al menos un CSV válido o cambia la fuente del catálogo.'
-              : tracks.length === 0
-                ? 'Sin temas en el catálogo activo. Sube un CSV o cambia la fuente.'
-                : 'Sin temas que mostrar. Vuelve a Plan para procesar un GPX.'}
+            {ownTracksOnly
+              ? 'Sin canciones todavía. Sube una de tus listas y aparecerán aquí.'
+              : needsUserUpload
+                ? 'Sin temas que mostrar. Sube al menos un CSV válido o cambia la fuente del catálogo.'
+                : tracks.length === 0
+                  ? 'Sin temas en el catálogo activo. Sube un CSV o cambia la fuente.'
+                  : 'Sin temas que mostrar. Vuelve a Plan para procesar un GPX.'}
           </p>
         ) : (
           <ul className="space-y-1.5 md:max-h-[55vh] md:overflow-y-auto md:pr-1">
-            {list.map((m, i) => (
+            {displayList.map((m, i) => (
               <li key={`${m.startSec}-${i}`}>
                 <PlaylistPreviewRow
                   matched={m}
@@ -481,6 +509,7 @@ interface PoolCoverageWarningProps {
   /** Canciones unicas en el catalogo activo (contexto «de cuanto partes»). */
   availableTotal: number;
   sourceMode: MusicSourceMode;
+  ownTracksOnly?: boolean;
   onSwitchToBoth: () => void;
 }
 
@@ -488,6 +517,7 @@ function PoolCoverageWarning({
   repeatedDistinct,
   availableTotal,
   sourceMode,
+  ownTracksOnly = false,
   onSwitchToBoth,
 }: PoolCoverageWarningProps): JSX.Element {
   return (
@@ -512,7 +542,7 @@ function PoolCoverageWarning({
             {availableTotal === 1 ? 'canción' : 'canciones'}) no llega para cubrir
             toda la sesión sin repetir. La lista se generará igualmente, pero este
             es el momento de ampliarla: sube más listas
-            {sourceMode !== 'both' && (
+            {!ownTracksOnly && sourceMode !== 'both' && (
               <>
                 {' '}o{' '}
                 <button
