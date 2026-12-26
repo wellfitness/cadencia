@@ -77,4 +77,13 @@ describe('readCardiseaHash', () => {
     expect(readCardiseaHash(link(repeated(500))).status).toBe('ok');
     expect(readCardiseaHash(link(repeated(501)))).toEqual({ status: 'invalid' });
   });
+
+  it('rechaza un XML con DOCTYPE o entidades propias', () => {
+    const body =
+      '<workout_file><name>x</name><sportType>bike</sportType><workout><SteadyState Duration="300" Power="0.7"/></workout></workout_file>';
+    expect(readCardiseaHash(`#cardisea=${encodeBase64Url(body)}`).status).toBe('ok');
+    for (const head of ['<!DOCTYPE workout_file>', '<!doctype workout_file [<!ENTITY a "b">]>']) {
+      expect(readCardiseaHash(`#cardisea=${encodeBase64Url(head + body)}`), head).toEqual({ status: 'invalid' });
+    }
+  });
 });

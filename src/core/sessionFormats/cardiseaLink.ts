@@ -12,6 +12,9 @@ const MAX_PAYLOAD_LENGTH = 60000;
 const MAX_TOTAL_DURATION_SEC = 4 * 60 * 60;
 // Con bloques de un segundo cabrian miles en ese tiempo. Cardisea llega a 200.
 const MAX_BLOCKS = 1000;
+// Las entidades anidadas se expanden dentro de DOMParser, antes de los topes.
+// Cardisea nunca las escribe.
+const DTD_PATTERN = /<!(?:DOCTYPE|ENTITY)/i;
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 export type CardiseaLinkResult =
@@ -74,7 +77,7 @@ export function readCardiseaHash(hash: string): CardiseaLinkResult {
   }
 
   const xml = decodeBase64UrlUtf8(payload);
-  if (xml === null) {
+  if (xml === null || DTD_PATTERN.test(xml)) {
     return { status: 'invalid' };
   }
 
