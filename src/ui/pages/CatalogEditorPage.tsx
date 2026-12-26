@@ -20,6 +20,7 @@ import {
 import { addDismissedUri, removeDismissedUri, clearAllDismissed } from '@core/csvs/dismissed';
 import { useCadenciaData } from '@ui/state/cadenciaStore';
 import { hydrateUploadedCsvs } from '@ui/state/uploadedCsv';
+import { loadWizardState } from '@ui/state/wizardStorage';
 import { SpotifyAttribution } from '@ui/components/SpotifyAttribution';
 import { StatsTab } from '@ui/components/catalog/StatsTab';
 import { MyListsTab } from '@ui/components/catalog/MyListsTab';
@@ -90,7 +91,12 @@ export function CatalogEditorPage({ onClose }: CatalogEditorPageProps): JSX.Elem
     return n;
   }, [dupCountByUri]);
 
-  const [activeTab, setActiveTab] = useState<Tab>(() => readInitialTab());
+  // Con una sesión de Cardisea solo hay listas propias: sin catálogo nativo.
+  const [ownTracksOnly] = useState<boolean>(() => loadWizardState()?.fromCardisea === true);
+  const [activeTab, setActiveTab] = useState<Tab>(() => {
+    const initial = readInitialTab();
+    return ownTracksOnly && initial === 'native' ? 'mine' : initial;
+  });
   const [dismissTarget, setDismissTarget] = useState<{ uri: string; name: string } | null>(
     null,
   );
@@ -344,20 +350,22 @@ export function CatalogEditorPage({ onClose }: CatalogEditorPageProps): JSX.Elem
           {/* mis listas (uploadedCsvs persistentes), descartes globales        */}
           {/* (dismissedTrackUris desde ResultStep).                            */}
           <div className="flex gap-1 border-b border-gris-200 overflow-x-auto" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'native'}
-              onClick={() => setActiveTab('native')}
-              className={`px-4 py-2 text-sm min-h-[44px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
-                activeTab === 'native'
-                  ? 'border-b-2 border-turquesa-600 text-turquesa-700 font-semibold'
-                  : 'text-gris-600 hover:text-gris-800'
-              }`}
-            >
-              <MaterialIcon name="library_music" size="small" />
-              Catálogo nativo · {includedCount}
-            </button>
+            {!ownTracksOnly && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'native'}
+                onClick={() => setActiveTab('native')}
+                className={`px-4 py-2 text-sm min-h-[44px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
+                  activeTab === 'native'
+                    ? 'border-b-2 border-turquesa-600 text-turquesa-700 font-semibold'
+                    : 'text-gris-600 hover:text-gris-800'
+                }`}
+              >
+                <MaterialIcon name="library_music" size="small" />
+                Catálogo nativo · {includedCount}
+              </button>
+            )}
             <button
               type="button"
               role="tab"

@@ -68,5 +68,13 @@ describe('readCardiseaHash', () => {
     for (const block of [intervals('240'), '<SteadyState Duration="14400" Power="0.7"/>']) {
       expect(readCardiseaHash(link(block)).status, block).toBe('ok');
     }
+
+    const seconds = (n: number): string => '<SteadyState Duration="1" Power="0.7"/>'.repeat(n);
+    const repeated = (repeat: number): string =>
+      `<IntervalsT Repeat="${repeat}" OnDuration="1" OffDuration="1" OnPower="1.3" OffPower="0.5"/>`;
+    expect(readCardiseaHash(link(seconds(1000))).status).toBe('ok');
+    expect(readCardiseaHash(link(seconds(1001)))).toEqual({ status: 'invalid' });
+    expect(readCardiseaHash(link(repeated(500))).status).toBe('ok');
+    expect(readCardiseaHash(link(repeated(501)))).toEqual({ status: 'invalid' });
   });
 });

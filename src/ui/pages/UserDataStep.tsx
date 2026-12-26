@@ -24,6 +24,8 @@ export interface UserDataStepProps {
   mode?: 'gpx' | 'session';
   /** 'bike' (default) o 'run'. En run se ocultan bici y FTP del formulario. */
   sport?: 'bike' | 'run';
+  /** Nombre del paso al que lleva el botón de avanzar. */
+  nextLabel?: string;
 }
 
 export function UserDataStep({
@@ -35,6 +37,7 @@ export function UserDataStep({
   onNext,
   mode = 'gpx',
   sport = 'bike',
+  nextLabel = 'Plan',
 }: UserDataStepProps): JSX.Element {
   // Para mostrar errores de "campo vacio" solo despues de un intento de submit
   const [showAllErrors, setShowAllErrors] = useState(false);
@@ -67,7 +70,6 @@ export function UserDataStep({
   };
 
   const submitDisabled = !validation.ok;
-  const nextLabel = 'Plan';
 
   // P3: copy reescrito. En running el peso es opcional (Cr es J/kg/m, ya
   // normalizado por masa) y FTP/Stryd no se ofrecen.

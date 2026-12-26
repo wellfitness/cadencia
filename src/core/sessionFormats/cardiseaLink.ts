@@ -10,6 +10,8 @@ const MAX_PAYLOAD_LENGTH = 60000;
 // Un enlace corto puede describir millones de bloques y agotar la memoria al
 // desplegarlos. Las sesiones de Cardisea duran una hora como mucho.
 const MAX_TOTAL_DURATION_SEC = 4 * 60 * 60;
+// Con bloques de un segundo cabrian miles en ese tiempo. Cardisea llega a 200.
+const MAX_BLOCKS = 1000;
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 export type CardiseaLinkResult =
@@ -48,6 +50,14 @@ function decodeBase64UrlUtf8(payload: string): string | null {
   }
 }
 
+/** Bloques que saldrian al desplegar el plan, contados sin desplegarlo. */
+function countBlocks(plan: EditableSessionPlan): number {
+  return plan.items.reduce(
+    (total, item) => total + (item.type === 'block' ? 1 : item.blocks.length * item.repeat),
+    0,
+  );
+}
+
 /**
  * Lee una sesion enviada por Cardisea en el fragmento de la URL
  * (`window.location.hash`, incluyendo `#`). Solo acepta sesiones de ciclismo
@@ -84,6 +94,10 @@ export function readCardiseaHash(hash: string): CardiseaLinkResult {
 
   // Negado para rechazar tambien NaN.
   if (!(calculateTotalDurationSec(parsed.plan) <= MAX_TOTAL_DURATION_SEC)) {
+    return { status: 'invalid' };
+  }
+
+  if (countBlocks(parsed.plan) > MAX_BLOCKS) {
     return { status: 'invalid' };
   }
 

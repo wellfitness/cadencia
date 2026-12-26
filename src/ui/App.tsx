@@ -670,15 +670,12 @@ function WizardApp(): JSX.Element {
     fromCardisea,
   ]);
 
+  // Con la sesión de Cardisea aún sin procesar, Datos lleva directo a Música.
+  const skipsPlanStep =
+    fromCardisea && returnTarget === null && routeSegments === null && sessionPlan !== null;
+
   const handleNext = useCallback((): void => {
-    if (
-      currentStep === STEP_DATA &&
-      fromCardisea &&
-      returnTarget === null &&
-      routeSegments === null &&
-      sessionPlan !== null &&
-      validation.ok
-    ) {
+    if (currentStep === STEP_DATA && skipsPlanStep && sessionPlan !== null && validation.ok) {
       const built = buildSessionRoute(sessionPlan, validation.data);
       if (built !== null) {
         setRouteSegments(built.segments);
@@ -704,7 +701,7 @@ function WizardApp(): JSX.Element {
       return;
     }
     setCurrentStep((prev) => Math.min(prev + 1, STEPS.length - 1));
-  }, [currentStep, fromCardisea, returnTarget, routeSegments, sessionPlan, validation]);
+  }, [currentStep, returnTarget, sessionPlan, skipsPlanStep, validation]);
 
   const handleBack = useCallback((): void => {
     // Mismo retorno inteligente para "Atras": si tenemos un detour activo,
@@ -998,6 +995,7 @@ function WizardApp(): JSX.Element {
             onNext={handleNext}
             mode={sourceType === 'session' ? 'session' : 'gpx'}
             sport={inputs.sport ?? 'bike'}
+            {...(skipsPlanStep ? { nextLabel: 'Música' } : {})}
           />
         )}
         {currentStep === STEP_DATA && sourceType === null && (

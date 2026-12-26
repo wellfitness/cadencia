@@ -81,7 +81,7 @@ describe('App: entrada desde Cardisea', () => {
     const maxHrInput = screen.getByLabelText(/FC máxima/i);
     fireEvent.change(maxHrInput, { target: { value: '170' } });
 
-    const nextButtons = screen.getAllByRole('button', { name: 'Plan' });
+    const nextButtons = screen.getAllByRole('button', { name: 'Música' });
     fireEvent.click(nextButtons[0]!);
 
     expect(screen.getByRole('heading', { name: 'Tu música' })).toBeTruthy();
@@ -182,6 +182,28 @@ describe('App: entrada desde Cardisea', () => {
     fireEvent.click(nextButtons[0]!);
     expect(screen.getByRole('heading', { name: 'Tu lista', level: 2 })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Crear en Spotify' })).toBeTruthy();
+  });
+
+  it('desde Cardisea el editor de catálogo no enseña el catálogo nativo', async () => {
+    // La página se carga bajo demanda. Traerla antes evita depender de lo que tarde.
+    await import('./pages/CatalogEditorPage');
+    updateSection('userInputs', { ...EMPTY_USER_INPUTS, maxHeartRate: 170 });
+    window.history.replaceState(null, '', '/' + VALID);
+    const { unmount } = render(<App />);
+    unmount();
+
+    window.history.replaceState(null, '', '/catalogo');
+    const { unmount: closeEditor } = render(<App />);
+    const mine = await screen.findByRole('tab', { name: /Mis listas/ });
+    expect(mine.getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByRole('tab', { name: /Catálogo nativo/ })).toBeNull();
+    closeEditor();
+
+    // Sin Cardisea la pestaña sigue ahí. Se abre en otra para no pintar miles de canciones.
+    sessionStorage.clear();
+    window.history.replaceState(null, '', '/catalogo?tab=mine');
+    render(<App />);
+    expect(await screen.findByRole('tab', { name: /Catálogo nativo/ })).toBeTruthy();
   });
 
   it('entrando sin enlace siguen los tres radios, Editar mi catálogo y el paso 3 de Exportify', () => {
