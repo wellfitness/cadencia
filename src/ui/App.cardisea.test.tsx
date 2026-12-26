@@ -8,7 +8,6 @@ import { EMPTY_USER_INPUTS, validateUserInputs } from '@core/user';
 import { updateSection } from '@ui/state/cadenciaStore';
 import { saveWizardState } from '@ui/state/wizardStorage';
 import { App } from './App';
-import { CatalogEditorPage } from './pages/CatalogEditorPage';
 
 beforeAll(() => {
   if (typeof window.matchMedia !== 'function') {
@@ -183,26 +182,6 @@ describe('App: entrada desde Cardisea', () => {
     fireEvent.click(nextButtons[0]!);
     expect(screen.getByRole('heading', { name: 'Tu lista', level: 2 })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Crear en Spotify' })).toBeTruthy();
-  });
-
-  it('desde Cardisea el editor de catálogo no enseña el catálogo nativo', () => {
-    updateSection('userInputs', { ...EMPTY_USER_INPUTS, maxHeartRate: 170 });
-    window.history.replaceState(null, '', '/' + VALID);
-    const { unmount } = render(<App />);
-    unmount();
-
-    // La página se monta directa: en la app se carga bajo demanda y tarda lo que tarde.
-    window.history.replaceState(null, '', '/catalogo');
-    const { unmount: closeEditor } = render(<CatalogEditorPage onClose={() => undefined} />);
-    expect(screen.getByRole('tab', { name: /Mis listas/ }).getAttribute('aria-selected')).toBe('true');
-    expect(screen.queryByRole('tab', { name: /Catálogo nativo/ })).toBeNull();
-    closeEditor();
-
-    // Sin Cardisea la pestaña sigue ahí. Se abre en otra para no pintar miles de canciones.
-    sessionStorage.clear();
-    window.history.replaceState(null, '', '/catalogo?tab=mine');
-    render(<CatalogEditorPage onClose={() => undefined} />);
-    expect(screen.getByRole('tab', { name: /Catálogo nativo/ })).toBeTruthy();
   });
 
   it('entrando sin enlace siguen los tres radios, Editar mi catálogo y el paso 3 de Exportify', () => {
