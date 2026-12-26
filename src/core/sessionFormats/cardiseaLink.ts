@@ -1,4 +1,5 @@
 import {
+  calculateTotalDurationSec,
   validateSessionPlan,
   type EditableSessionPlan,
 } from '../segmentation/sessionPlan';
@@ -6,6 +7,9 @@ import { importZwo } from './zwo';
 
 const HASH_PREFIX = '#cardisea=';
 const MAX_PAYLOAD_LENGTH = 60000;
+// Un enlace corto puede describir millones de bloques y agotar la memoria al
+// desplegarlos. Las sesiones de Cardisea duran una hora como mucho.
+const MAX_TOTAL_DURATION_SEC = 4 * 60 * 60;
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 export type CardiseaLinkResult =
@@ -75,6 +79,11 @@ export function readCardiseaHash(hash: string): CardiseaLinkResult {
 
   const validation = validateSessionPlan(parsed.plan);
   if (!validation.ok) {
+    return { status: 'invalid' };
+  }
+
+  // Negado para rechazar tambien NaN.
+  if (!(calculateTotalDurationSec(parsed.plan) <= MAX_TOTAL_DURATION_SEC)) {
     return { status: 'invalid' };
   }
 

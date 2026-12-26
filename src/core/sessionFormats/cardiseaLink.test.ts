@@ -50,4 +50,23 @@ describe('readCardiseaHash', () => {
     const hash = `#cardisea=${encodeBase64Url(runXml)}`;
     expect(readCardiseaHash(hash)).toEqual({ status: 'invalid' });
   });
+
+  it('rechaza duraciones y repeticiones desorbitadas, y admite hasta cuatro horas', () => {
+    const link = (block: string): string =>
+      `#cardisea=${encodeBase64Url(`<workout_file><name>x</name><sportType>bike</sportType><workout>${block}</workout></workout_file>`)}`;
+    const intervals = (repeat: string): string =>
+      `<IntervalsT Repeat="${repeat}" OnDuration="30" OffDuration="30" OnPower="1.3" OffPower="0.5"/>`;
+
+    for (const block of [
+      intervals('1000000000'),
+      intervals('241'),
+      '<SteadyState Duration="1e300" Power="0.7"/>',
+      '<SteadyState Duration="14401" Power="0.7"/>',
+    ]) {
+      expect(readCardiseaHash(link(block)), block).toEqual({ status: 'invalid' });
+    }
+    for (const block of [intervals('240'), '<SteadyState Duration="14400" Power="0.7"/>']) {
+      expect(readCardiseaHash(link(block)).status, block).toBe('ok');
+    }
+  });
 });
