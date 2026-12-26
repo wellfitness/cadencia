@@ -313,13 +313,15 @@ export function CatalogEditorPage({ onClose }: CatalogEditorPageProps): JSX.Elem
                 <MaterialIcon name="arrow_back" size="small" />
                 <span className="truncate">Volver a la música</span>
               </button>
-              <span
-                className="md:hidden inline-flex items-center gap-1 text-xs text-gris-500 tabular-nums shrink-0"
-                aria-hidden="true"
-              >
-                <MaterialIcon name="library_music" size="small" className="text-gris-400" />
-                {totalCount}
-              </span>
+              {!ownTracksOnly && (
+                <span
+                  className="md:hidden inline-flex items-center gap-1 text-xs text-gris-500 tabular-nums shrink-0"
+                  aria-hidden="true"
+                >
+                  <MaterialIcon name="library_music" size="small" className="text-gris-400" />
+                  {totalCount}
+                </span>
+              )}
             </div>
             <div className="flex-1 min-w-0">
               <h1 className="text-lg md:text-xl font-display font-bold text-gris-900 truncate">
