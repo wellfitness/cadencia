@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { readCardiseaHash } from '../sessionFormats/cardiseaLink';
 import type { ValidatedUserInputs } from '../user/userInputs';
 import { classifyZone } from './classifyZone';
-import { buildSessionRouteMeta, classifySessionPlan } from './fromSessionBlocks';
+import { buildSessionRoute, buildSessionRouteMeta, classifySessionPlan } from './fromSessionBlocks';
 import { expandSessionPlan, type EditableSessionPlan } from './sessionPlan';
 import { SESSION_TEMPLATES } from './sessionTemplates';
 
@@ -388,5 +389,23 @@ describe('classifySessionPlan — preprocesado para plantillas reales', () => {
     expect(segments).toHaveLength(1);
     expect(segments[0]?.durationSec).toBe(180);
     expect(segments[0]?.zone).toBe(2);
+  });
+});
+
+describe('buildSessionRoute', () => {
+  it('del plan de VALID suma 870 segundos con unos datos validos', () => {
+    const validHash =
+      '#cardisea=PHdvcmtvdXRfZmlsZT48bmFtZT5OacOxbyB5IHNlcmllczwvbmFtZT48c3BvcnRUeXBlPmJpa2U8L3Nwb3J0VHlwZT48d29ya291dD48V2FybXVwIER1cmF0aW9uPSI2MDAiIFBvd2VyTG93PSIwLjUiIFBvd2VySGlnaD0iMC43NSIvPjxNYXhFZmZvcnQgRHVyYXRpb249IjMwIi8-PFN0ZWFkeVN0YXRlIER1cmF0aW9uPSIyNDAiIFBvd2VyPSIwLjUiLz48L3dvcmtvdXQ-PC93b3Jrb3V0X2ZpbGU-';
+    const parsed = readCardiseaHash(validHash);
+    if (parsed.status !== 'ok') throw new Error(parsed.status);
+    const route = buildSessionRoute(parsed.plan, userWithFtp);
+    expect(route).not.toBeNull();
+    expect(route?.meta.totalDurationSec).toBe(870);
+    expect(route?.segments.reduce((acc, s) => acc + s.durationSec, 0)).toBe(870);
+  });
+
+  it('devuelve null si no sale ningun segmento', () => {
+    const emptyPlan: EditableSessionPlan = { name: 'Vacia', sport: 'bike', items: [] };
+    expect(buildSessionRoute(emptyPlan, userWithFtp)).toBeNull();
   });
 });

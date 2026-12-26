@@ -40,5 +40,9 @@ export {
   templatesForSport,
   templatesBy,
 } from './sessionTemplates';
-export { classifySessionPlan, buildSessionRouteMeta } from './fromSessionBlocks';
+export {
+  classifySessionPlan,
+  buildSessionRouteMeta,
+  buildSessionRoute,
+} from './fromSessionBlocks';
 export { getRecommendedCadence, type CadenceRange } from './cadenceRecommendation';

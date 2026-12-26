@@ -339,8 +339,8 @@ function readNumberAttr(el: Element, name: string): number | null {
 
 /**
  * Convierte un elemento simple del ZWO (Warmup, SteadyState, Cooldown, Ramp,
- * FreeRide) en un SessionBlock. Algunos atributos son opcionales segun la
- * espec; se aplican defaults razonables.
+ * FreeRide, MaxEffort) en un SessionBlock. Algunos atributos son opcionales
+ * segun la espec; se aplican defaults razonables.
  */
 function elementToBlock(
   el: Element,
@@ -381,6 +381,11 @@ function elementToBlock(
       // FreeRide no tiene potencia objetivo; asumimos Z2 (rodaje).
       zone = 2;
       phase = inferPhase(zone, positionHint.index, positionHint.total);
+      break;
+    }
+    case 'MaxEffort': {
+      zone = 6;
+      phase = 'work';
       break;
     }
     case 'SteadyState':
@@ -512,7 +517,8 @@ export function importZwo(xml: string): ZwoImportResult {
       tag === 'SteadyState' ||
       tag === 'Cooldown' ||
       tag === 'Ramp' ||
-      tag === 'FreeRide'
+      tag === 'FreeRide' ||
+      tag === 'MaxEffort'
     ) {
       const block = elementToBlock(child, `b${nextId}`, { index, total: totalItems });
       nextId += 1;
@@ -529,7 +535,7 @@ export function importZwo(xml: string): ZwoImportResult {
       }
       return;
     }
-    // Otros tags ZWO (MaxEffort, RestDay, etc.) se ignoran silenciosamente.
+    // Otros tags ZWO (RestDay, etc.) se ignoran silenciosamente.
   });
 
   if (items.length === 0) {

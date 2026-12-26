@@ -511,6 +511,30 @@ describe('zwo: importZwo', () => {
       expect(phases).toEqual(['warmup', 'work', 'cooldown']);
     }
   });
+
+  it('parsea MaxEffort como bloque work de zona 6 y descarta uno sin duracion', () => {
+    const xml = `<?xml version="1.0"?>
+<workout_file>
+  <name>Sprint</name>
+  <sportType>bike</sportType>
+  <workout>
+    <MaxEffort Duration="30"/>
+    <MaxEffort/>
+  </workout>
+</workout_file>`;
+    const result = importZwo(xml);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.plan.items).toHaveLength(1);
+      const item = result.plan.items[0]!;
+      expect(item.type).toBe('block');
+      if (item.type === 'block') {
+        expect(item.block.phase).toBe('work');
+        expect(item.block.zone).toBe(6);
+        expect(item.block.durationSec).toBe(30);
+      }
+    }
+  });
 });
 
 describe('zwo: round-trip sobre plantillas cientificas', () => {

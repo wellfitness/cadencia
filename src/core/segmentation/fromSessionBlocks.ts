@@ -2,7 +2,11 @@ import type { HeartRateZone } from '../physiology/karvonen';
 import type { ValidatedUserInputs } from '../user/userInputs';
 import { coalesceContiguousBlocks } from './coalesceBlocks';
 import { detectIntervalSets } from './intervalSets';
-import type { SessionPlan } from './sessionPlan';
+import {
+  expandSessionPlan,
+  type EditableSessionPlan,
+  type SessionPlan,
+} from './sessionPlan';
 import type { ClassifiedSegment, RouteMeta } from './types';
 
 /**
@@ -141,4 +145,19 @@ export function buildSessionRouteMeta(
     zoneDurationsSec,
     hadRealTimestamps: false,
   };
+}
+
+/**
+ * Expande un plan editable, clasifica sus bloques y construye su resumen de
+ * ruta. Devuelve null si no resulta ningun segmento utilizable.
+ */
+export function buildSessionRoute(
+  plan: EditableSessionPlan,
+  inputs: ValidatedUserInputs,
+): { segments: ClassifiedSegment[]; meta: RouteMeta } | null {
+  const expanded = expandSessionPlan(plan);
+  const segments = classifySessionPlan(expanded, inputs);
+  if (segments.length === 0) return null;
+  const meta = buildSessionRouteMeta(expanded, segments);
+  return { segments, meta };
 }
